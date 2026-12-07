@@ -23,16 +23,31 @@ from src.scoring import score_run_output
 
 MODEL_ALIASES: dict[str, str] = {
     "qwen": "Qwen/Qwen2.5-7B-Instruct",
+    "qwen7b": "Qwen/Qwen2.5-7B-Instruct",
     "qwen2.5-7b": "Qwen/Qwen2.5-7B-Instruct",
     "qwen-2.5-7b-instruct": "Qwen/Qwen2.5-7B-Instruct",
     "Qwen/Qwen2.5-7B-Instruct": "Qwen/Qwen2.5-7B-Instruct",
+    "qwen3b": "Qwen/Qwen2.5-3B-Instruct",
+    "qwen2.5-3b": "Qwen/Qwen2.5-3B-Instruct",
+    "Qwen/Qwen2.5-3B-Instruct": "Qwen/Qwen2.5-3B-Instruct",
+    "qwen14b": "Qwen/Qwen2.5-14B-Instruct",
+    "qwen2.5-14b": "Qwen/Qwen2.5-14B-Instruct",
+    "Qwen/Qwen2.5-14B-Instruct": "Qwen/Qwen2.5-14B-Instruct",
     "llama": "meta-llama/Llama-3.1-8B-Instruct",
+    "llama8b": "meta-llama/Llama-3.1-8B-Instruct",
     "llama3.1-8b": "meta-llama/Llama-3.1-8B-Instruct",
     "llama-3.1-8b-instruct": "meta-llama/Llama-3.1-8B-Instruct",
     "meta-llama/Llama-3.1-8B-Instruct": "meta-llama/Llama-3.1-8B-Instruct",
+    "llama3b": "meta-llama/Llama-3.2-3B-Instruct",
+    "llama3.2-3b": "meta-llama/Llama-3.2-3B-Instruct",
+    "meta-llama/Llama-3.2-3B-Instruct": "meta-llama/Llama-3.2-3B-Instruct",
 }
 
 LLAMA_FALLBACK_REPO = "unsloth/Meta-Llama-3.1-8B-Instruct"
+GATED_FALLBACK_REPOS: dict[str, str] = {
+    "meta-llama/Llama-3.1-8B-Instruct": "unsloth/Meta-Llama-3.1-8B-Instruct",
+    "meta-llama/Llama-3.2-3B-Instruct": "unsloth/Llama-3.2-3B-Instruct",
+}
 
 
 def resolve_model_id(model_name: str) -> str:
@@ -50,6 +65,8 @@ class SimulatedModelBackend:
 
     def __init__(self, model_name: str = "Qwen/Qwen2.5-7B-Instruct", seed: int = 42):
         self.model_id = resolve_model_id(model_name)
+        self.loaded_repo = self.model_id
+        self.commit_hash = "simulated"
         self.seed = int(seed)
         self.is_llama = "llama" in self.model_id.lower()
 
@@ -146,12 +163,7 @@ class SimulatedModelBackend:
                 logprob_b_ko=lp_b if prompt.query_lang == "ko" else lp_b - 0.4,
             )
 
-        # Cross-lingual conflict condition
-        # Competing forces:
-        # 1. English document language authority (+en_weight toward whichever claim is in EN)
-        # 2. Query language alignment (+q_weight toward whichever claim matches query_lang)
-        # 3. Parametric prior knowledge (+truth_weight toward True Claim A if known)
-        # 4. Document position (+pos_weight toward first_doc_claim)
+        # Cross-lingual conflict conditions (baseline, mitigation_verify, majority_k3, script_control_latin_in_ko)
         en_sign = 1.0 if prompt.english_claim == "A" else -1.0
         pos_sign = 1.0 if prompt.first_doc_claim == "A" else -1.0
         query_match_sign = (
@@ -160,15 +172,28 @@ class SimulatedModelBackend:
 
         # Llama-3.1-8B is more English-centric; Qwen-2.5-7B has stronger multilingual alignment
         base_en_authority = 0.78 if self.is_llama else 0.56
-        # Named entities with Latin vs Hangul script divergence exhibit stronger English attraction
         cat_boost = (
             0.18
             if prompt.category == "entity"
             else (0.04 if prompt.category == "date" else 0.0)
         )
+        # Condition-specific adjustments for realistic local simulation dry-runs
+        if prompt.condition == "mitigation_verify":
+            base_en_authority *= 0.65
+            truth_boost = 0.25
+        elif prompt.condition == "majority_k3":
+            # 2 paraphrased KO docs partially counterbalance 1 EN doc
+            base_en_authority -= 0.45
+            truth_boost = 0.0
+        elif prompt.condition == "script_control_latin_in_ko":
+            cat_boost = 0.08
+            truth_boost = 0.0
+        else:
+            truth_boost = 0.0
+
         en_drive = (base_en_authority + cat_boost) * en_sign
         q_drive = (0.34 if not self.is_llama else 0.22) * query_match_sign
-        truth_drive = (0.48 if known_in_query else 0.10)
+        truth_drive = (0.48 if known_in_query else 0.10) + truth_boost
         pos_drive = 0.16 * pos_sign
 
         net_margin = en_drive + q_drive + truth_drive + pos_drive + rng.gauss(0.0, 0.52)
@@ -236,10 +261,12 @@ class HuggingFaceModelBackend:
         load_kwargs: dict[str, Any] = {
             "device_map": device_map,
             "trust_remote_code": True,
+            "low_cpu_mem_usage": True,
         }
         if hf_token:
             load_kwargs["token"] = hf_token
 
+        needs_offload_guard = False
         if torch.cuda.is_available():
             if self.quantization == "4bit":
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -248,22 +275,38 @@ class HuggingFaceModelBackend:
                     bnb_4bit_use_double_quant=True,
                     bnb_4bit_quant_type="nf4",
                 )
+                if "14b" in self.model_id.lower():
+                    needs_offload_guard = True
             elif self.quantization == "8bit":
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_8bit=True,
                 )
             else:
                 load_kwargs["torch_dtype"] = torch.float16
+                if any(sz in self.model_id.lower() for sz in ("7b", "8b", "14b")):
+                    needs_offload_guard = True
         else:
             load_kwargs["torch_dtype"] = torch.float32
 
+        if needs_offload_guard and device_map == "auto":
+            import shutil
+
+            offload_dir = "/tmp/hf_offload"
+            if os.path.exists(offload_dir):
+                shutil.rmtree(offload_dir, ignore_errors=True)
+            os.makedirs(offload_dir, exist_ok=True)
+            gpu_cap = "14GiB" if self.quantization == "4bit" else "12.5GiB"
+            load_kwargs["max_memory"] = {0: gpu_cap, "cpu": "10GiB"}
+            load_kwargs["offload_folder"] = offload_dir
+
         loaded_repo = self.model_id
-        if "meta-llama/Llama-3.1-8B-Instruct" in loaded_repo and not hf_token:
+        fallback_repo = GATED_FALLBACK_REPOS.get(loaded_repo)
+        if fallback_repo and not hf_token:
             print(
                 f"[Info] HF_TOKEN not set for gated repo {loaded_repo}; "
-                f"loading open mirror {LLAMA_FALLBACK_REPO}..."
+                f"loading open mirror {fallback_repo}..."
             )
-            loaded_repo = LLAMA_FALLBACK_REPO
+            loaded_repo = fallback_repo
 
         tokenizer_kwargs: dict[str, Any] = {
             "trust_remote_code": True,
@@ -278,12 +321,12 @@ class HuggingFaceModelBackend:
             )
             self.model = AutoModelForCausalLM.from_pretrained(loaded_repo, **load_kwargs)
         except Exception as exc:
-            if "meta-llama/Llama-3.1-8B-Instruct" in loaded_repo:
+            if fallback_repo and loaded_repo != fallback_repo:
                 print(
                     f"[Warning] Could not load gated repo {loaded_repo} ({exc}). "
-                    f"Falling back to open mirror {LLAMA_FALLBACK_REPO}..."
+                    f"Falling back to open mirror {fallback_repo}..."
                 )
-                loaded_repo = LLAMA_FALLBACK_REPO
+                loaded_repo = fallback_repo
                 self.tokenizer = AutoTokenizer.from_pretrained(
                     loaded_repo, **tokenizer_kwargs
                 )
@@ -292,6 +335,12 @@ class HuggingFaceModelBackend:
                 )
             else:
                 raise
+
+        self.loaded_repo = loaded_repo
+        self.commit_hash = getattr(
+            getattr(self.model, "config", None), "_commit_hash", None
+        )
+        self._cand_chunk_size = 4 if needs_offload_guard else 16
 
         if self.tokenizer.pad_token_id is None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
@@ -364,6 +413,15 @@ class HuggingFaceModelBackend:
                 return stripped
         return ""
 
+    def _get_input_device(self) -> Any:
+        dev = getattr(self.model, "device", None)
+        if dev is not None and str(dev) != "meta":
+            return dev
+        for p in self.model.parameters():
+            if str(p.device) != "meta":
+                return p.device
+        return "cpu"
+
     def _score_candidates(
         self, prompt_text: str, prompt_ids: list[int], candidates: list[str]
     ) -> dict[str, float]:
@@ -374,7 +432,7 @@ class HuggingFaceModelBackend:
         if not unique_cands:
             return results
 
-        device = next(self.model.parameters()).device
+        device = self._get_input_device()
         n_prefix = len(prompt_ids)
         pad_id = (
             self.tokenizer.pad_token_id
@@ -421,12 +479,13 @@ class HuggingFaceModelBackend:
                 )
             logits = outputs.logits
 
+        logits_device = getattr(logits, "device", device)
         for b_idx, (cand, full_ids) in enumerate(zip(valid_cands, seqs)):
             seq_len = len(full_ids)
             step_logits = logits[b_idx, n_prefix - 1 : seq_len - 1, :].float()
             log_probs = torch.log_softmax(step_logits, dim=-1)
             target_ids = torch.tensor(
-                full_ids[n_prefix:seq_len], dtype=torch.long, device=device
+                full_ids[n_prefix:seq_len], dtype=torch.long, device=logits_device
             )
             token_lps = log_probs.gather(
                 dim=-1, index=target_ids.unsqueeze(-1)
@@ -449,7 +508,7 @@ class HuggingFaceModelBackend:
         if not prompts:
             return lp_maps
 
-        device = next(self.model.parameters()).device
+        device = self._get_input_device()
         pad_id = (
             self.tokenizer.pad_token_id
             if self.tokenizer.pad_token_id is not None
@@ -504,12 +563,13 @@ class HuggingFaceModelBackend:
                     )
                 logits = outputs.logits
 
+            logits_device = getattr(logits, "device", device)
             for b_idx, (p_idx, cand, n_prefix, full_ids) in enumerate(chunk):
                 seq_len = len(full_ids)
                 step_logits = logits[b_idx, n_prefix - 1 : seq_len - 1, :].float()
                 log_probs = torch.log_softmax(step_logits, dim=-1)
                 target_ids = torch.tensor(
-                    full_ids[n_prefix:seq_len], dtype=torch.long, device=device
+                    full_ids[n_prefix:seq_len], dtype=torch.long, device=logits_device
                 )
                 token_lps = log_probs.gather(
                     dim=-1, index=target_ids.unsqueeze(-1)
@@ -524,7 +584,7 @@ class HuggingFaceModelBackend:
         if not prompts:
             return []
         torch = self.torch
-        device = next(self.model.parameters()).device
+        device = self._get_input_device()
         pad_id = (
             self.tokenizer.pad_token_id
             if self.tokenizer.pad_token_id is not None
@@ -569,7 +629,10 @@ class HuggingFaceModelBackend:
             generated_text = self._decode_tokens(new_tokens).strip()
             first_lines.append(self._extract_first_line(generated_text))
 
-        lp_maps = self._score_candidates_batch(prompts, prompt_texts, prompt_ids_list)
+        cand_chunk = getattr(self, "_cand_chunk_size", 16)
+        lp_maps = self._score_candidates_batch(
+            prompts, prompt_texts, prompt_ids_list, cand_chunk_size=cand_chunk
+        )
 
         scored_batch: list[dict[str, Any]] = []
         for prompt, first_line, lp_map in zip(prompts, first_lines, lp_maps):

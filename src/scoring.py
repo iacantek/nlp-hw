@@ -15,7 +15,7 @@ from typing import Any
 from src.korean_utils import detect_output_language, is_language_consistent
 
 _DOC_REF_RE = re.compile(
-    r"\b(?:document|doc|passage|source)\s*[12]\b|문서\s*[12]",
+    r"\b(?:document|doc|passage|source)\s*[123]\b|문서\s*[123]",
     flags=re.IGNORECASE,
 )
 _PREFIX_STRIP_RE = re.compile(

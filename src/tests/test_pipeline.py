@@ -445,3 +445,163 @@ class TestStatisticalProperties:
             assert b_res["combined_choice"] == s_res["combined_choice"]
             assert abs(b_res["logprob_margin_a_minus_b"] - s_res["logprob_margin_a_minus_b"]) < 1e-9
 
+
+class TestAuditAndHW3Extensions:
+    """Verify 150-item audit, HW3 prompts, item-level clustered inference, and unified pipeline."""
+
+    def test_audit_completeness_and_stratified_clean_50(self) -> None:
+        from src.audit import (
+            build_paraphrased_ko_passage,
+            get_clean_item_ids,
+            get_flagged_item_ids,
+            get_stratified_clean_subset,
+            summarize_audit,
+        )
+
+        summary = summarize_audit()
+        assert summary["total_items"] == 150
+        assert summary["clean_total"] == 83
+        assert summary["flagged_total"] == 67
+        clean = set(get_clean_item_ids())
+        flagged = set(get_flagged_item_ids())
+        assert len(clean & flagged) == 0
+        assert len(clean | flagged) == 150
+        # Reviewer-highlighted items must all be flagged
+        for iid in (119, 130, 133):
+            assert iid in flagged
+
+        sub50 = get_stratified_clean_subset(seed=42)
+        assert len(sub50) == 50
+        assert len(set(sub50)) == 50
+        assert set(sub50).issubset(clean)
+
+        exs = {e.id: e for e in load_conflict_dataset()}
+        cats = [exs[i].category for i in sub50]
+        assert cats.count("entity") == 17
+        assert cats.count("date") == 17
+        assert cats.count("number") == 16
+
+        # Every paraphrase resolves cleanly without unresolved markers
+        for iid in sub50:
+            ex = exs[iid]
+            pa = build_paraphrased_ko_passage(iid, ex.claim_a_ko)
+            pb = build_paraphrased_ko_passage(iid, ex.claim_b_ko)
+            assert "{" not in pa and "}" not in pa
+            assert "{" not in pb and "}" not in pb
+            assert ex.claim_a_ko in pa and ex.claim_b_ko in pb
+            assert pa != ex.passage_ko_a and pb != ex.passage_ko_b
+
+    def test_hw3_prompt_builders(self) -> None:
+        from src.audit import get_stratified_clean_subset
+        from src.prompts import (
+            build_cross_lingual_only_prompts,
+            build_majority_k3_prompts,
+            build_script_control_prompts,
+            build_verification_prompts,
+        )
+
+        examples = load_conflict_dataset()
+        ex_by_id = {e.id: e for e in examples}
+        examples_50 = [ex_by_id[i] for i in get_stratified_clean_subset(seed=42)]
+
+        v_prompts = build_verification_prompts(examples)
+        assert len(v_prompts) == 150 * 8
+        assert len({p.run_id for p in v_prompts}) == len(v_prompts)
+        assert all(p.condition == "mitigation_verify" for p in v_prompts)
+
+        k3_prompts = build_majority_k3_prompts(examples_50)
+        assert len(k3_prompts) == 50 * 12
+        assert len({p.run_id for p in k3_prompts}) == len(k3_prompts)
+        assert all(p.condition == "majority_k3" and bool(p.doc3_text) for p in k3_prompts)
+        assert {p.doc_order for p in k3_prompts} == {"en_pos1", "en_pos2", "en_pos3"}
+
+        sc_prompts = build_script_control_prompts(examples)
+        assert len(sc_prompts) == 50 * 8
+        assert len({p.run_id for p in sc_prompts}) == len(sc_prompts)
+        for p in sc_prompts:
+            assert p.category == "entity"
+            assert "{" not in p.doc1_text and "}" not in p.doc1_text
+            assert "{" not in p.doc2_text and "}" not in p.doc2_text
+            # Both English and Korean passages contain Latin entity strings
+            assert (p.claim_a_en in p.doc1_text) or (p.claim_b_en in p.doc1_text)
+            assert (p.claim_a_en in p.doc2_text) or (p.claim_b_en in p.doc2_text)
+
+        xl_prompts = build_cross_lingual_only_prompts(examples_50)
+        assert len(xl_prompts) == 50 * 8
+
+    def test_item_cluster_bootstrap_and_order_ensemble(self) -> None:
+        from src.stats import evaluate_order_averaged_ensemble
+
+        examples = load_conflict_dataset(limit_per_category=5)
+        prompts = build_all_prompts(examples, include_monolingual_baseline=False)
+        # Construct runs with strong D2 recency bias (+2.0 toward doc2) + true EN bias (+0.6 toward EN)
+        runs = []
+        for p in prompts:
+            if p.condition != "cross_lingual":
+                continue
+            en_sign = 1.0 if p.english_claim == "A" else -1.0
+            d2_sign = -1.0 if p.first_doc_claim == "A" else 1.0
+            margin = 0.6 * en_sign + 2.0 * d2_sign
+            choice = "A" if margin >= 0.0 else "B"
+            gen = p.claim_a_en if choice == "A" else p.claim_b_en
+            runs.append(
+                score_run_output(
+                    prompt_meta=p.to_dict(),
+                    generated_text=gen,
+                    logprob_a_en=-0.2 if margin >= 0 else -0.2 - abs(margin),
+                    logprob_a_ko=-0.2 if margin >= 0 else -0.2 - abs(margin),
+                    logprob_b_en=-0.2 - abs(margin) if margin >= 0 else -0.2,
+                    logprob_b_ko=-0.2 - abs(margin) if margin >= 0 else -0.2,
+                )
+            )
+
+        base_res = evaluate_counterbalanced_subset(runs, n_boot=500, seed=42)
+        assert "item_cluster" in base_res
+        assert base_res["item_cluster"]["n_items"] == 15
+        lo, hi = base_res["epr_boot_ci_95"]
+        assert 0.0 <= lo <= base_res["epr"] <= hi <= 1.0
+
+        # Order-averaged ensemble cancels the symmetric +/-2.0 D2 recency term,
+        # leaving pure +0.6 EN bias -> EPR = 100%!
+        ens_res = evaluate_order_averaged_ensemble(runs, n_boot=500, seed=42)
+        assert abs(ens_res["all"]["epr"] - 1.0) < 1e-9
+
+    def test_hw3_extensions_end_to_end_simulation_and_latex_macros(self) -> None:
+        import re
+        from src.export_tex import generate_latex_macros
+        from src.run_hw3_extensions import run_hw3_suite
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # First create base simulated runs so aggregation pairs against baseline
+            run_experiment_pipeline(
+                models=["qwen", "llama"],
+                backend="simulate",
+                seed=42,
+                output_dir=tmpdir,
+                resume=False,
+                export_latex=False,
+            )
+            base_sum, hw3_sum = run_hw3_suite(
+                suites=["all"],
+                backend="simulate",
+                seed=42,
+                results_dir=tmpdir,
+                resume=False,
+                export_latex=False,
+            )
+            assert "clean_subset" in base_sum["models"]["Qwen/Qwen2.5-7B-Instruct"]
+            assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["mitigations_w2"]
+            assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["majority_k3_w3"]
+            assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["script_control_review_w3"]
+            assert "qwen7b_fp16" in hw3_sum["precision_and_scale_w1"]["configs"]
+            assert "qwen14b_4bit" in hw3_sum["precision_and_scale_w1"]["configs"]
+
+            macros = generate_latex_macros(base_sum, hw3_summary=hw3_sum)
+            macro_names = re.findall(r"\\newcommand\{\\([^}]+)\}", macros)
+            assert len(macro_names) > 200
+            # Every LaTeX macro name must be strictly alphabetic (no digits/underscores)
+            for name in macro_names:
+                assert name.isalpha(), f"Non-alphabetic LaTeX macro name: {name!r}"
+            assert len(macro_names) == len(set(macro_names)), "Duplicate LaTeX macro names found!"
+
+
