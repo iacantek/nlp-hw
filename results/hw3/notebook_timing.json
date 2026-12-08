@@ -1,0 +1,74 @@
+{
+  "started_at_utc": "2026-12-08T06:37:06.329150+00:00",
+  "updated_at_utc": "2026-12-08T07:59:11.999651+00:00",
+  "budget_minutes": 120.0,
+  "total_elapsed_seconds": 4925.67,
+  "total_elapsed_minutes": 82.09,
+  "within_2h_budget": true,
+  "cells": [
+    {
+      "cell": "Cell 1: Setup & Git Clone",
+      "elapsed_seconds": 1.69,
+      "elapsed_minutes": 0.03,
+      "cumulative_seconds": 1.69,
+      "cumulative_minutes": 0.03,
+      "finished_at_utc": "2026-12-08T06:37:08.023774+00:00"
+    },
+    {
+      "cell": "Cell 2: Dependencies & Unit Tests",
+      "elapsed_seconds": 93.71,
+      "elapsed_minutes": 1.56,
+      "cumulative_seconds": 95.41,
+      "cumulative_minutes": 1.59,
+      "finished_at_utc": "2026-12-08T06:38:41.738651+00:00"
+    },
+    {
+      "cell": "Cell 3: HF Token Config",
+      "elapsed_seconds": 0.43,
+      "elapsed_minutes": 0.01,
+      "cumulative_seconds": 95.85,
+      "cumulative_minutes": 1.6,
+      "finished_at_utc": "2026-12-08T06:38:42.179828+00:00"
+    },
+    {
+      "cell": "Cell 4: Group A (Qwen2.5-7B 4bit+FP16)",
+      "elapsed_seconds": 1641.67,
+      "elapsed_minutes": 27.36,
+      "cumulative_seconds": 1737.54,
+      "cumulative_minutes": 28.96,
+      "finished_at_utc": "2026-12-08T07:06:03.865450+00:00"
+    },
+    {
+      "cell": "Cell 5: Group B (Llama-3.1-8B 4bit+FP16)",
+      "elapsed_seconds": 1823.18,
+      "elapsed_minutes": 30.39,
+      "cumulative_seconds": 3560.73,
+      "cumulative_minutes": 59.35,
+      "finished_at_utc": "2026-12-08T07:36:27.057881+00:00"
+    },
+    {
+      "cell": "Cell 6: Group C (3B Scale & FP16)",
+      "elapsed_seconds": 413.14,
+      "elapsed_minutes": 6.89,
+      "cumulative_seconds": 3973.88,
+      "cumulative_minutes": 66.23,
+      "finished_at_utc": "2026-12-08T07:43:20.205434+00:00"
+    },
+    {
+      "cell": "Cell 7: Group D (Qwen2.5-14B 4bit)",
+      "elapsed_seconds": 927.72,
+      "elapsed_minutes": 15.46,
+      "cumulative_seconds": 4901.6,
+      "cumulative_minutes": 81.69,
+      "finished_at_utc": "2026-12-08T07:58:47.932363+00:00"
+    },
+    {
+      "cell": "Cell 8: Aggregation & LaTeX Export",
+      "elapsed_seconds": 24.04,
+      "elapsed_minutes": 0.4,
+      "cumulative_seconds": 4925.67,
+      "cumulative_minutes": 82.09,
+      "finished_at_utc": "2026-12-08T07:59:11.999651+00:00"
+    }
+  ]
+}
