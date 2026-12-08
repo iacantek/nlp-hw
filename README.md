@@ -63,6 +63,7 @@ nlp-hw/
 ## Reproducing All Results and Paper Tables
 
 ### 1. Local Verification & Instant Macro Regeneration (CPU, ~20s)
+
 All JSONL inference logs from Google Colab T4 are included under `results/` and `results/hw3/`. To verify all unit tests and deterministically recompute every paper table and LaTeX macro without a GPU:
 
 ```bash
@@ -74,11 +75,13 @@ python3 src/run_hw3_extensions.py --analyze-only --output-dir results --export-l
 This refreshes `results/experiment_results.json`, `results/hw3_results.json`, and `docs/tex/tex/00_results_macros.tex`.
 
 ### 2. Full End-to-End GPU Reproduction on Google Colab (T4, 82.1 min)
+
 1. Open [`src/colab_runner.ipynb`](src/colab_runner.ipynb) in [Google Colab](https://colab.research.google.com/) and select **Runtime → Change runtime type → T4 GPU**.
-2. *(Optional)* Add `HF_TOKEN` under Colab **Secrets** to pull gated `meta-llama/*` repositories directly; if omitted, the runner automatically uses the verified open-weight `unsloth/*` mirrors.
+2. _(Optional)_ Add `HF_TOKEN` under Colab **Secrets** to pull gated `meta-llama/*` repositories directly; if omitted, the runner automatically uses the verified open-weight `unsloth/*` mirrors.
 3. Click **Runtime → Run all**. The notebook installs pinned dependencies, runs all 22 pytest suites, executes the full 6,240-run HW3 extension suites with subprocess VRAM isolation and verified shared-KV-cache prefix scoring (`kv=enabled` across all 9 model–precision configs; `82.1 min` total wall-clock), recomputes all statistics and LaTeX macros, and exports `hw3_results_bundle.zip`.
 
 ### 3. Compiling the ACL LaTeX Manuscript
+
 ```bash
 cd docs/tex
 pdflatex acl_latex.tex && bibtex acl_latex && pdflatex acl_latex.tex && pdflatex acl_latex.tex
