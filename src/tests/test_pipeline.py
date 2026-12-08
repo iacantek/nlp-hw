@@ -691,6 +691,217 @@ class TestStatisticalProperties:
             assert abs(b_res["logprob_b_en"] - ref[p.claim_b_en.strip()]) < 1e-9
             assert abs(b_res["logprob_b_ko"] - ref[p.claim_b_ko.strip()]) < 1e-9
 
+        # Verify backend.close() drops all references to model/tokenizer cleanly (prevents VRAM leak)
+        import gc
+        import weakref
+
+        model_ref = weakref.ref(backend.model)
+        tok_ref = weakref.ref(backend.tokenizer)
+        backend.close()
+        gc.collect()
+        assert backend.model is None
+        assert backend.tokenizer is None
+        assert model_ref() is None
+        assert tok_ref() is None
+
+    def test_kv_v5_cache_kwarg_and_verification_guardrails(self) -> None:
+        """Verify transformers v5 `cache` kwarg detection and first-batch KV verification guardrails."""
+        from typing import Any
+        from src.models import HuggingFaceModelBackend
+
+        # 1. Model with transformers v5 `cache=` signature receives `cache`, never `past_key_values`
+        import numpy as np
+
+        class MiniTensor:
+            def __init__(self, arr: Any):
+                self.arr = np.asarray(arr)
+
+            @property
+            def shape(self) -> tuple[int, ...]:
+                return tuple(self.arr.shape)
+
+            @property
+            def device(self) -> str:
+                return "cpu"
+
+            def __getitem__(self, idx: Any) -> "MiniTensor":
+                return MiniTensor(self.arr[idx])
+
+            def __add__(self, other: Any) -> "MiniTensor":
+                return MiniTensor(self.arr + (other.arr if isinstance(other, MiniTensor) else other))
+
+            def __sub__(self, other: Any) -> "MiniTensor":
+                return MiniTensor(self.arr - (other.arr if isinstance(other, MiniTensor) else other))
+
+            def unsqueeze(self, dim: int) -> "MiniTensor":
+                return MiniTensor(np.expand_dims(self.arr, axis=dim))
+
+        class DummyTorch:
+            long = np.int64
+
+            class _NoGrad:
+                def __enter__(self) -> None:
+                    return None
+
+                def __exit__(self, *args: Any) -> None:
+                    return None
+
+            @staticmethod
+            def no_grad() -> Any:
+                return DummyTorch._NoGrad()
+
+            @staticmethod
+            def tensor(data: Any, dtype: Any = None, device: Any = None) -> MiniTensor:
+                return MiniTensor(np.asarray(data, dtype=dtype or np.int64))
+
+            @staticmethod
+            def ones(shape: Any, dtype: Any = None, device: Any = None) -> MiniTensor:
+                return MiniTensor(np.ones(shape, dtype=dtype or np.int64))
+
+            @staticmethod
+            def cat(tensors: Any, dim: int = 1) -> MiniTensor:
+                return MiniTensor(np.concatenate([t.arr for t in tensors], axis=dim))
+
+            @staticmethod
+            def arange(start: int, end: int | None = None, dtype: Any = None, device: Any = None) -> MiniTensor:
+                arr = np.arange(start, dtype=dtype or np.int64) if end is None else np.arange(start, end, dtype=dtype or np.int64)
+                return MiniTensor(arr)
+
+        class V5Model:
+            config = object()
+            device = "cpu"
+
+            def __init__(self) -> None:
+                self.received_cache = False
+                self.received_pkv = False
+
+            def forward(
+                self,
+                input_ids: Any = None,
+                attention_mask: Any = None,
+                position_ids: Any = None,
+                cache: Any = None,
+                use_cache: Any = None,
+                **kwargs: Any,
+            ) -> Any:
+                self.received_cache = cache is not None
+                self.received_pkv = "past_key_values" in kwargs
+                raise RuntimeError("stop-after-kwarg-check")
+
+            def __call__(self, *args: Any, **kwargs: Any) -> Any:
+                return self.forward(*args, **kwargs)
+
+        class DummyCache:
+            def get_seq_length(self) -> int:
+                return 3
+
+            def crop(self, n: int) -> None:
+                pass
+
+        examples = load_conflict_dataset(limit_per_category=1)
+        prompts = build_all_prompts(examples, include_monolingual_baseline=False)[:2]
+
+        v5_model = V5Model()
+        v5_backend = object.__new__(HuggingFaceModelBackend)
+        v5_backend.model = v5_model
+        v5_backend.torch = DummyTorch()
+        v5_backend.tokenizer = type(
+            "T",
+            (),
+            {
+                "pad_token_id": 0,
+                "encode": lambda _s, txt, add_special_tokens=False: [1, 2, 3, 4]
+                if txt == "PROMPT"
+                else [1, 2, 3, 4, 5],
+            },
+        )()
+        v5_backend._cache_kwarg_name = None
+        with pytest.raises(RuntimeError, match="stop-after-kwarg-check"):
+            v5_backend._score_candidates_with_prefix_kv(
+                prompts=[prompts[0]],
+                prompt_texts=["PROMPT"],
+                prompt_ids_list=[[1, 2, 3, 4]],
+                max_prompt_len=4,
+                attention_mask=MiniTensor([[1, 1, 1, 1]]),
+                prefix_kv=DummyCache(),
+            )
+        assert v5_backend._cache_kwarg_name == "cache"
+        assert v5_model.received_cache is True
+        assert v5_model.received_pkv is False
+
+        # 2. Verify first-batch guardrail accepts benign 4-bit tail variance (raw_diff=0.375,
+        # top_diff=0.001, margin_diff=0.02, choice match) and rejects corrupted KV scoring.
+
+        class StubBackend(HuggingFaceModelBackend):
+            def __init__(self, kv_lps: dict[str, float], ref_lps: dict[str, float]) -> None:
+                self._kv_lps = kv_lps
+                self._ref_lps = ref_lps
+                self.model = type("M", (), {"config": object(), "device": "cpu"})()
+                self.tokenizer = type(
+                    "T",
+                    (),
+                    {
+                        "pad_token_id": 0,
+                        "encode": lambda _s, txt, add_special_tokens=False: [1, 2, 3, 4],
+                        "decode": lambda _s, ids, **kw: prompts[0].claim_a_en,
+                    },
+                )()
+                self.torch = type(
+                    "Th",
+                    (),
+                    {
+                        "long": int,
+                        "tensor": staticmethod(lambda x, dtype=None, device=None: x),
+                        "no_grad": staticmethod(DummyTorch.no_grad),
+                    },
+                )()
+                self.max_new_tokens = 4
+                self._cand_chunk_size = 8
+                self._kv_scoring_state = "unverified"
+                self._supports_logits_to_keep = None
+                self._cache_kwarg_name = None
+                self.fallback_called = False
+
+                class GenOut:
+                    sequences = type("S", (), {"__getitem__": lambda _s, _i: [1]})()
+                    past_key_values = object()
+
+                self.model.generate = lambda **kw: GenOut()
+
+            def _score_candidates_with_prefix_kv(self, **kw: Any) -> list[dict[str, float]]:
+                return [dict(self._kv_lps) for _ in kw["prompts"]]
+
+            def _score_candidates(self, *args: Any, **kw: Any) -> dict[str, float]:
+                return dict(self._ref_lps)
+
+            def _score_candidates_batch(self, prompts: Any, *args: Any, **kw: Any) -> list[dict[str, float]]:
+                self.fallback_called = True
+                return [dict(self._ref_lps) for _ in prompts]
+
+        p0 = prompts[0]
+        ref_map = {
+            p0.claim_a_en.strip(): -0.01,
+            p0.claim_a_ko.strip(): -8.00,
+            p0.claim_b_en.strip(): -5.50,
+            p0.claim_b_ko.strip(): -10.50,
+        }
+        # Benign 4-bit FP16 tail drift (0.375 on low-prob KO tail, tiny top/margin diff) -> ENABLED
+        benign_kv = dict(ref_map)
+        benign_kv[p0.claim_b_ko.strip()] = -10.875
+        b_ok = StubBackend(benign_kv, ref_map)
+        b_ok.evaluate_batch(prompts)
+        assert b_ok._kv_scoring_state == "enabled"
+        assert b_ok.fallback_called is False
+
+        # Corrupted KV cache (flips choice / shifts top candidate by 2.0 nats) -> DISABLED + FALLBACK
+        bad_kv = dict(ref_map)
+        bad_kv[p0.claim_a_en.strip()] = -6.00
+        bad_kv[p0.claim_b_en.strip()] = -0.10
+        b_bad = StubBackend(bad_kv, ref_map)
+        b_bad.evaluate_batch(prompts)
+        assert b_bad._kv_scoring_state == "disabled"
+        assert b_bad.fallback_called is True
+
 
 class TestAuditAndHW3Extensions:
     """Verify 150-item audit, HW3 prompts, item-level clustered inference, and unified pipeline."""

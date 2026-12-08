@@ -47,12 +47,16 @@ from datetime import datetime, timezone
 import gc
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import platform
 import random
 import sys
 import time
 from typing import Any
+
+# Reduce CUDA allocator fragmentation on 16GB T4 GPUs before torch is imported
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 # Ensure repository root is importable when invoked as a script path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -141,16 +145,26 @@ def _safe_filename(model_id: str) -> str:
     return model_id.replace("/", "__")
 
 
-def _release_backend(backend: Any, backend_type: str) -> None:
-    """Release a loaded model backend and reclaim GPU VRAM cleanly."""
-    del backend
+def _reclaim_cuda_memory(backend_type: str, label: str = "") -> None:
+    """Run garbage collection and reclaim CUDA caching-allocator memory."""
+    gc.collect()
     gc.collect()
     if backend_type == "hf":
         try:
             import torch
 
             if torch.cuda.is_available():
+                torch.cuda.synchronize()
                 torch.cuda.empty_cache()
+                if hasattr(torch.cuda, "ipc_collect"):
+                    torch.cuda.ipc_collect()
+                alloc_mb = torch.cuda.memory_allocated() / (1024**2)
+                res_mb = torch.cuda.memory_reserved() / (1024**2)
+                if label:
+                    print(
+                        f"[VRAM] Released {label}: "
+                        f"allocated={alloc_mb:.1f} MiB, reserved={res_mb:.1f} MiB"
+                    )
         except Exception:
             pass
 
@@ -214,6 +228,16 @@ def execute_prompt_suite(
         checkpoint_path.unlink()
 
     pending = [p for p in prompts if p.run_id not in completed]
+    # Group pending prompts by category, query language, and prompt length so each
+    # batch has homogeneous candidate counts and minimal left-padding overhead.
+    pending.sort(
+        key=lambda p: (
+            p.category,
+            p.query_lang,
+            len(p.system_prompt) + len(p.user_prompt),
+            p.run_id,
+        )
+    )
     n_total = len(prompts)
     n_pending = len(pending)
     loaded_repo = model_id
@@ -289,7 +313,10 @@ def execute_prompt_suite(
             kv_scoring_state = getattr(backend, "_kv_scoring_state", None)
         finally:
             if owns_backend:
-                _release_backend(backend, backend_type)
+                if hasattr(backend, "close"):
+                    backend.close()
+                backend = None
+                _reclaim_cuda_memory(backend_type, label=f"{model_id} ({quantization})")
 
     finished_at_utc = datetime.now(timezone.utc).isoformat()
     total_seconds = load_seconds + inference_seconds
@@ -871,7 +898,10 @@ def run_hw3_suite(
                         load_sec_to_attribute = 0.0
             finally:
                 if shared_backend is not None:
-                    _release_backend(shared_backend, backend)
+                    if hasattr(shared_backend, "close"):
+                        shared_backend.close()
+                    shared_backend = None
+                    _reclaim_cuda_memory(backend, label=f"{model_id} ({quant})")
 
     return aggregate_all_results(
         results_dir=res_dir,

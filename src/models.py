@@ -12,14 +12,16 @@ Supports:
 
 from __future__ import annotations
 
+import gc
 import hashlib
+import inspect
 import math
 import os
 import random
 from typing import Any
 
 from src.prompts import PromptInstance
-from src.scoring import score_run_output
+from src.scoring import compute_concept_logprob, score_run_output
 
 MODEL_ALIASES: dict[str, str] = {
     "qwen": "Qwen/Qwen2.5-7B-Instruct",
@@ -234,6 +236,10 @@ class SimulatedModelBackend:
             logprob_b_ko=lp_b if prompt.query_lang == "ko" else lp_b - 0.25,
         )
 
+    def close(self) -> None:
+        """No-op cleanup hook for API parity with HuggingFaceModelBackend."""
+        return None
+
 
 class HuggingFaceModelBackend:
     """Hugging Face Transformers backend optimized for Google Colab T4 GPUs."""
@@ -295,9 +301,13 @@ class HuggingFaceModelBackend:
             if os.path.exists(offload_dir):
                 shutil.rmtree(offload_dir, ignore_errors=True)
             os.makedirs(offload_dir, exist_ok=True)
-            gpu_cap = "13.5GiB" if self.quantization == "4bit" else "12.5GiB"
+            gpu_cap = "13.0GiB" if self.quantization == "4bit" else "12.0GiB"
             load_kwargs["max_memory"] = {0: gpu_cap, "cpu": "10GiB"}
             load_kwargs["offload_folder"] = offload_dir
+
+        if torch.cuda.is_available():
+            gc.collect()
+            torch.cuda.empty_cache()
 
         loaded_repo = self.model_id
         fallback_repo = GATED_FALLBACK_REPOS.get(loaded_repo)
@@ -343,6 +353,7 @@ class HuggingFaceModelBackend:
         self._cand_chunk_size = 4 if needs_offload_guard else 8
         self._kv_scoring_state: str = "unverified"
         self._supports_logits_to_keep: bool | None = None
+        self._cache_kwarg_name: str | None = None
 
         if self.tokenizer.pad_token_id is None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
@@ -379,6 +390,32 @@ class HuggingFaceModelBackend:
 
         self._stop_token_ids: list[int] | None = stop_ids if stop_ids else None
         self.model.eval()
+
+    def close(self) -> None:
+        """Detach accelerate hooks, delete model/tokenizer, and reclaim CUDA VRAM."""
+        model = getattr(self, "model", None)
+        if model is not None:
+            try:
+                from accelerate.hooks import remove_hook_from_module
+
+                remove_hook_from_module(model, recurse=True)
+            except Exception:
+                pass
+        model = None
+        self.model = None
+        self.tokenizer = None
+        gc.collect()
+        gc.collect()
+        torch = getattr(self, "torch", None)
+        if torch is not None:
+            try:
+                if torch.cuda.is_available():
+                    torch.cuda.synchronize()
+                    torch.cuda.empty_cache()
+                    if hasattr(torch.cuda, "ipc_collect"):
+                        torch.cuda.ipc_collect()
+            except Exception:
+                pass
 
     def _format_prompt_text(self, prompt: PromptInstance) -> str:
         messages = prompt.to_messages()
@@ -655,15 +692,27 @@ class HuggingFaceModelBackend:
                 p_base, p_base + max_slot_len, dtype=torch.long, device=device
             )
 
+            cache_kw = getattr(self, "_cache_kwarg_name", None)
+            if cache_kw is None:
+                cache_kw = "past_key_values"
+                try:
+                    fwd = getattr(self.model, "forward", self.model)
+                    if "cache" in inspect.signature(fwd).parameters:
+                        cache_kw = "cache"
+                except Exception:
+                    pass
+                self._cache_kwarg_name = cache_kw
+
+            fwd_kwargs: dict[str, Any] = {
+                "input_ids": slot_ids_tensor,
+                "attention_mask": full_mask,
+                "position_ids": pos_ids,
+                "cache_position": cache_pos,
+                cache_kw: prefix_kv,
+                "use_cache": True,
+            }
             with torch.no_grad():
-                outputs = self.model(
-                    input_ids=slot_ids_tensor,
-                    attention_mask=full_mask,
-                    position_ids=pos_ids,
-                    cache_position=cache_pos,
-                    past_key_values=prefix_kv,
-                    use_cache=True,
-                )
+                outputs = self.model(**fwd_kwargs)
                 logits = outputs.logits
 
             if not self._crop_kv_cache_to(prefix_kv, p_base):
@@ -850,38 +899,97 @@ class HuggingFaceModelBackend:
                     prefix_kv=prefix_kv,
                 )
                 if kv_state == "unverified":
-                    # Verify against uncached scoring on the shortest (most left-padded) prompt
-                    check_idx = min(
+                    # Verify against uncached scoring on both the shortest (most left-padded)
+                    # and longest (unpadded) prompt in the first batch.
+                    short_idx = min(
                         range(len(prompts)), key=lambda idx: len(prompt_ids_list[idx])
                     )
-                    chk_p = prompts[check_idx]
-                    ref_lp = self._score_candidates(
-                        prompt_texts[check_idx],
-                        prompt_ids_list[check_idx],
-                        [
+                    long_idx = max(
+                        range(len(prompts)), key=lambda idx: len(prompt_ids_list[idx])
+                    )
+                    check_indices = (
+                        [short_idx] if short_idx == long_idx else [short_idx, long_idx]
+                    )
+                    max_top_diff = 0.0
+                    max_margin_diff = 0.0
+                    max_raw_diff = 0.0
+                    all_choices_ok = True
+
+                    for chk_idx in check_indices:
+                        chk_p = prompts[chk_idx]
+                        ref_lp = self._score_candidates(
+                            prompt_texts[chk_idx],
+                            prompt_ids_list[chk_idx],
+                            [
+                                chk_p.claim_a_en,
+                                chk_p.claim_a_ko,
+                                chk_p.claim_b_en,
+                                chk_p.claim_b_ko,
+                            ],
+                        )
+                        if not ref_lp:
+                            continue
+                        kv_lp = lp_maps[chk_idx]
+                        raw_diff = max(
+                            abs(kv_lp.get(k, -20.0) - v) for k, v in ref_lp.items()
+                        )
+                        top_cand = max(ref_lp, key=lambda k: ref_lp[k])
+                        top_diff = abs(kv_lp.get(top_cand, -20.0) - ref_lp[top_cand])
+
+                        ref_a = compute_concept_logprob(
                             chk_p.claim_a_en,
                             chk_p.claim_a_ko,
+                            ref_lp.get(chk_p.claim_a_en.strip(), -20.0),
+                            ref_lp.get(chk_p.claim_a_ko.strip(), -20.0),
+                        )
+                        ref_b = compute_concept_logprob(
                             chk_p.claim_b_en,
                             chk_p.claim_b_ko,
-                        ],
-                    )
-                    max_diff = max(
-                        (
-                            abs(lp_maps[check_idx].get(k, -20.0) - v)
-                            for k, v in ref_lp.items()
-                        ),
-                        default=0.0,
-                    )
-                    if max_diff < 0.08:
+                            ref_lp.get(chk_p.claim_b_en.strip(), -20.0),
+                            ref_lp.get(chk_p.claim_b_ko.strip(), -20.0),
+                        )
+                        kv_a = compute_concept_logprob(
+                            chk_p.claim_a_en,
+                            chk_p.claim_a_ko,
+                            kv_lp.get(chk_p.claim_a_en.strip(), -20.0),
+                            kv_lp.get(chk_p.claim_a_ko.strip(), -20.0),
+                        )
+                        kv_b = compute_concept_logprob(
+                            chk_p.claim_b_en,
+                            chk_p.claim_b_ko,
+                            kv_lp.get(chk_p.claim_b_en.strip(), -20.0),
+                            kv_lp.get(chk_p.claim_b_ko.strip(), -20.0),
+                        )
+                        margin_ref = ref_a - ref_b
+                        margin_kv = kv_a - kv_b
+                        margin_diff = abs(margin_kv - margin_ref)
+                        if abs(margin_ref) >= 0.15 and (
+                            (margin_kv >= 0.0) != (margin_ref >= 0.0)
+                        ):
+                            all_choices_ok = False
+
+                        max_top_diff = max(max_top_diff, top_diff)
+                        max_margin_diff = max(max_margin_diff, margin_diff)
+                        max_raw_diff = max(max_raw_diff, raw_diff)
+
+                    if (
+                        all_choices_ok
+                        and max_top_diff < 0.15
+                        and max_margin_diff < 0.50
+                        and max_raw_diff < 0.75
+                    ):
                         self._kv_scoring_state = "enabled"
                         print(
                             f"[Speed] Verified KV-cache prefix candidate scoring "
-                            f"(max |delta_lp| = {max_diff:.5f}); enabled."
+                            f"(top_diff={max_top_diff:.4f}, margin_diff={max_margin_diff:.4f}, "
+                            f"raw_diff={max_raw_diff:.4f}); enabled."
                         )
                     else:
                         self._kv_scoring_state = "disabled"
                         print(
-                            f"[Warning] KV-cache scoring check diff={max_diff:.4f} >= 0.08; "
+                            f"[Warning] KV-cache scoring check failed "
+                            f"(top_diff={max_top_diff:.4f}, margin_diff={max_margin_diff:.4f}, "
+                            f"raw_diff={max_raw_diff:.4f}, choices_ok={all_choices_ok}); "
                             f"falling back to logits_to_keep scoring."
                         )
                         lp_maps = None
