@@ -445,6 +445,252 @@ class TestStatisticalProperties:
             assert b_res["combined_choice"] == s_res["combined_choice"]
             assert abs(b_res["logprob_margin_a_minus_b"] - s_res["logprob_margin_a_minus_b"]) < 1e-9
 
+    def test_kv_cache_prefix_scoring_matches_uncached_and_v5_crop_safe(self) -> None:
+        """Verify KV-cache prefix candidate scoring matches uncached scoring exactly on
+        variable-length left-padded batches and strictly obeys transformers v5 negative-only crop()."""
+        from typing import Any
+        import numpy as np
+        from src.models import HuggingFaceModelBackend
+
+        class NPTensor:
+            def __init__(self, arr: Any):
+                self.arr = np.asarray(arr)
+
+            @property
+            def shape(self) -> tuple[int, ...]:
+                return tuple(self.arr.shape)
+
+            @property
+            def device(self) -> str:
+                return "cpu"
+
+            def __getitem__(self, idx: Any) -> "NPTensor":
+                return NPTensor(self.arr[idx])
+
+            def __add__(self, other: Any) -> "NPTensor":
+                val = other.arr if isinstance(other, NPTensor) else other
+                return NPTensor(self.arr + val)
+
+            def __sub__(self, other: Any) -> "NPTensor":
+                val = other.arr if isinstance(other, NPTensor) else other
+                return NPTensor(self.arr - val)
+
+            def float(self) -> "NPTensor":
+                return NPTensor(self.arr.astype(np.float64))
+
+            def unsqueeze(self, dim: int) -> "NPTensor":
+                return NPTensor(np.expand_dims(self.arr, axis=dim))
+
+            def squeeze(self, dim: int) -> "NPTensor":
+                return NPTensor(np.squeeze(self.arr, axis=dim))
+
+            def gather(self, dim: int, index: "NPTensor") -> "NPTensor":
+                return NPTensor(np.take_along_axis(self.arr, index.arr.astype(np.int64), axis=dim))
+
+            def mean(self) -> "NPTensor":
+                return NPTensor(float(np.mean(self.arr)))
+
+            def item(self) -> float:
+                return float(self.arr)
+
+        class MockTorch:
+            long = np.int64
+
+            @staticmethod
+            def tensor(data: Any, dtype: Any = None, device: Any = None) -> NPTensor:
+                return NPTensor(np.asarray(data, dtype=dtype if dtype is not None else np.int64))
+
+            @staticmethod
+            def ones(shape: tuple[int, ...], dtype: Any = None, device: Any = None) -> NPTensor:
+                return NPTensor(np.ones(shape, dtype=dtype if dtype is not None else np.int64))
+
+            @staticmethod
+            def cat(tensors: list[NPTensor], dim: int = 0) -> NPTensor:
+                return NPTensor(np.concatenate([t.arr for t in tensors], axis=dim))
+
+            @staticmethod
+            def arange(start: int, end: int | None = None, dtype: Any = None, device: Any = None) -> NPTensor:
+                dt = dtype if dtype is not None else np.int64
+                if end is None:
+                    return NPTensor(np.arange(start, dtype=dt))
+                return NPTensor(np.arange(start, end, dtype=dt))
+
+            @staticmethod
+            def log_softmax(logits: NPTensor, dim: int = -1) -> NPTensor:
+                x = logits.arr.astype(np.float64)
+                m = np.max(x, axis=dim, keepdims=True)
+                lse = m + np.log(np.sum(np.exp(x - m), axis=dim, keepdims=True))
+                return NPTensor(x - lse)
+
+            class no_grad:
+                def __enter__(self) -> None:
+                    return None
+
+                def __exit__(self, *args: Any) -> None:
+                    return None
+
+        class MockDynamicCacheV5:
+            """Faithful mock of transformers v5 DynamicCache (rejects positive crop)."""
+
+            def __init__(self, tok_hist: np.ndarray, pos_hist: np.ndarray):
+                self.tok_hist = tok_hist.copy()  # (B, seq)
+                self.pos_hist = pos_hist.copy()  # (B, seq)
+                self.crop_calls: list[int] = []
+
+            def get_seq_length(self) -> int:
+                return int(self.tok_hist.shape[1])
+
+            def crop(self, tokens_to_remove: int) -> None:
+                self.crop_calls.append(int(tokens_to_remove))
+                if tokens_to_remove > 0:
+                    raise ValueError(
+                        "transformers v5 DynamicLayer.crop forbids positive values!"
+                    )
+                if tokens_to_remove == 0:
+                    return
+                self.tok_hist = self.tok_hist[:, :tokens_to_remove]
+                self.pos_hist = self.pos_hist[:, :tokens_to_remove]
+
+        class MockTokenizer:
+            pad_token_id = 0
+            eos_token_id = 1
+
+            def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+                return [(ord(ch) % 13) + 2 for ch in text]
+
+            def decode(self, token_ids: NPTensor, skip_special_tokens: bool = True) -> str:
+                return "Iran"
+
+        class MockCausalLMWithCache:
+            """Position- and context-sensitive mock causal LM supporting KV cache & logits_to_keep."""
+
+            config = object()
+            vocab_size = 16
+
+            def parameters(self) -> Any:
+                yield NPTensor([0.0])
+
+            def _compute_step_logits(
+                self, full_toks: np.ndarray, full_mask: np.ndarray, full_pos: np.ndarray, q_indices: list[int]
+            ) -> np.ndarray:
+                B = full_toks.shape[0]
+                out = np.zeros((B, len(q_indices), self.vocab_size), dtype=np.float64)
+                for b in range(B):
+                    for out_j, t in enumerate(q_indices):
+                        # Causal attend to all unmasked tokens <= t
+                        valid_toks = full_toks[b, : t + 1][full_mask[b, : t + 1] == 1]
+                        pos_val = int(full_pos[b, t])
+                        cur_tok = int(full_toks[b, t])
+                        ctx_sum = int(np.sum(valid_toks))
+                        for v in range(self.vocab_size):
+                            # Deterministic logit sensitive to cur_tok, exact RoPE pos, and unmasked prefix!
+                            out[b, out_j, v] = (
+                                0.15 * ((cur_tok * 7 + pos_val * 3 + ctx_sum + v * 5) % 11)
+                                - 0.5
+                            )
+                return out
+
+            def __call__(
+                self,
+                input_ids: NPTensor,
+                attention_mask: NPTensor,
+                position_ids: NPTensor | None = None,
+                cache_position: NPTensor | None = None,
+                past_key_values: MockDynamicCacheV5 | None = None,
+                use_cache: bool = False,
+                logits_to_keep: int | None = None,
+            ) -> Any:
+                inp = input_ids.arr
+                mask = attention_mask.arr
+                B, S = inp.shape
+
+                if past_key_values is not None:
+                    p_len = past_key_values.get_seq_length()
+                    assert cache_position is not None
+                    assert list(cache_position.arr) == list(range(p_len, p_len + S))
+                    assert position_ids is not None
+                    new_pos = position_ids.arr
+                    full_toks = np.concatenate([past_key_values.tok_hist, inp], axis=1)
+                    full_pos = np.concatenate([past_key_values.pos_hist, new_pos], axis=1)
+                    if use_cache:
+                        past_key_values.tok_hist = full_toks
+                        past_key_values.pos_hist = full_pos
+                    q_indices = list(range(p_len, p_len + S))
+                else:
+                    if position_ids is None:
+                        pos = np.cumsum(mask, axis=1) - 1
+                        pos = np.where(mask == 0, 1, pos)
+                    else:
+                        pos = position_ids.arr
+                    full_toks = inp
+                    full_pos = pos
+                    if logits_to_keep is not None and logits_to_keep < S:
+                        q_indices = list(range(S - logits_to_keep, S))
+                    else:
+                        q_indices = list(range(S))
+
+                logits_arr = self._compute_step_logits(full_toks, mask, full_pos, q_indices)
+
+                class Out:
+                    pass
+
+                o = Out()
+                o.logits = NPTensor(logits_arr)
+                return o
+
+            def generate(self, **kwargs: Any) -> Any:
+                inp = kwargs["input_ids"].arr
+                mask = kwargs["attention_mask"].arr
+                B, P = inp.shape
+                pos = np.cumsum(mask, axis=1) - 1
+                pos = np.where(mask == 0, 1, pos)
+                # Simulate 3 generated tokens (2 appended to KV cache, final token not re-fed)
+                gen_toks = np.full((B, 3), 5, dtype=np.int64)
+                seqs = np.concatenate([inp, gen_toks], axis=1)
+                kv_toks = np.concatenate([inp, gen_toks[:, :2]], axis=1)
+                last_pos = pos[:, -1:]
+                kv_pos = np.concatenate([pos, last_pos + 1, last_pos + 2], axis=1)
+                cache = MockDynamicCacheV5(kv_toks, kv_pos)
+
+                class GenOut:
+                    pass
+
+                out = GenOut()
+                out.sequences = NPTensor(seqs)
+                out.past_key_values = cache
+                return out
+
+        backend = object.__new__(HuggingFaceModelBackend)
+        backend.torch = MockTorch()
+        backend.tokenizer = MockTokenizer()
+        backend.model = MockCausalLMWithCache()
+        backend.max_new_tokens = 8
+        backend._cand_chunk_size = 8
+        backend._kv_scoring_state = "unverified"
+        backend._supports_logits_to_keep = None
+
+        examples = load_conflict_dataset(limit_per_category=1)
+        # Mix prompts of different lengths (closed-book + EN/KO cross-lingual) to force left-padding!
+        prompts = build_all_prompts(examples, include_monolingual_baseline=False)[:6]
+        batch_results = backend.evaluate_batch(prompts)
+        assert backend._kv_scoring_state == "enabled"
+        assert backend._supports_logits_to_keep is True
+        assert len(batch_results) == len(prompts)
+
+        # Every prompt in the variable-length batch must match uncached single-prompt scoring identically
+        for p, b_res in zip(prompts, batch_results):
+            p_txt = backend._format_prompt_text(p)
+            p_ids = backend.tokenizer.encode(p_txt, add_special_tokens=False)
+            ref = backend._score_candidates(
+                p_txt,
+                p_ids,
+                [p.claim_a_en, p.claim_a_ko, p.claim_b_en, p.claim_b_ko],
+            )
+            assert abs(b_res["logprob_a_en"] - ref[p.claim_a_en.strip()]) < 1e-9
+            assert abs(b_res["logprob_a_ko"] - ref[p.claim_a_ko.strip()]) < 1e-9
+            assert abs(b_res["logprob_b_en"] - ref[p.claim_b_en.strip()]) < 1e-9
+            assert abs(b_res["logprob_b_ko"] - ref[p.claim_b_ko.strip()]) < 1e-9
+
 
 class TestAuditAndHW3Extensions:
     """Verify 150-item audit, HW3 prompts, item-level clustered inference, and unified pipeline."""
@@ -455,6 +701,7 @@ class TestAuditAndHW3Extensions:
             get_clean_item_ids,
             get_flagged_item_ids,
             get_stratified_clean_subset,
+            get_stratified_clean_subset_w1,
             summarize_audit,
         )
 
@@ -475,11 +722,21 @@ class TestAuditAndHW3Extensions:
         assert len(set(sub50)) == 50
         assert set(sub50).issubset(clean)
 
+        sub30 = get_stratified_clean_subset_w1(seed=42)
+        assert len(sub30) == 30
+        assert len(set(sub30)) == 30
+        assert set(sub30).issubset(set(sub50))
+
         exs = {e.id: e for e in load_conflict_dataset()}
         cats = [exs[i].category for i in sub50]
         assert cats.count("entity") == 17
         assert cats.count("date") == 17
         assert cats.count("number") == 16
+
+        cats30 = [exs[i].category for i in sub30]
+        assert cats30.count("entity") == 10
+        assert cats30.count("date") == 10
+        assert cats30.count("number") == 10
 
         # Every paraphrase resolves cleanly without unresolved markers
         for iid in sub50:
@@ -567,6 +824,7 @@ class TestAuditAndHW3Extensions:
         assert abs(ens_res["all"]["epr"] - 1.0) < 1e-9
 
     def test_hw3_extensions_end_to_end_simulation_and_latex_macros(self) -> None:
+        import json
         import re
         from src.export_tex import generate_latex_macros
         from src.run_hw3_extensions import run_hw3_suite
@@ -593,8 +851,20 @@ class TestAuditAndHW3Extensions:
             assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["mitigations_w2"]
             assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["majority_k3_w3"]
             assert "Qwen/Qwen2.5-7B-Instruct" in hw3_sum["script_control_review_w3"]
+            assert hw3_sum["precision_and_scale_w1"]["n_items"] == 30
             assert "qwen7b_fp16" in hw3_sum["precision_and_scale_w1"]["configs"]
             assert "qwen14b_4bit" in hw3_sum["precision_and_scale_w1"]["configs"]
+
+            # Verify wall-clock timing log and shared-backend reuse across primary 4-bit suites
+            timing_path = Path(tmpdir) / "hw3" / "timing_log.json"
+            assert timing_path.exists()
+            with open(timing_path, "r", encoding="utf-8") as tf:
+                tlog = json.load(tf)
+            assert "by_key" in tlog and len(tlog["by_key"]) >= 8
+            k3_qwen = tlog["by_key"]["majority_k3::Qwen/Qwen2.5-7B-Instruct::4bit"]
+            assert k3_qwen["reused_backend"] is True
+            assert k3_qwen["load_seconds"] == 0.0
+            assert tlog["total_wall_seconds"] >= 0.0
 
             macros = generate_latex_macros(base_sum, hw3_summary=hw3_sum)
             macro_names = re.findall(r"\\newcommand\{\\([^}]+)\}", macros)

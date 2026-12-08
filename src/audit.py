@@ -415,6 +415,22 @@ def get_stratified_clean_subset(
     return selected
 
 
+def get_stratified_clean_subset_w1(seed: int = 42) -> list[int]:
+    """Deterministically sample a 30-item stratified clean diagnostic subset (10E/10D/10N)
+    strictly nested within ``get_stratified_clean_subset(seed=42)`` for W1 precision & scale checks."""
+    subset_50 = get_stratified_clean_subset(seed=seed)
+    pools = {
+        "entity": [i for i in subset_50 if i < 50],
+        "date": [i for i in subset_50 if 50 <= i < 100],
+        "number": [i for i in subset_50 if i >= 100],
+    }
+    rng = random.Random(seed + 1000)
+    selected: list[int] = []
+    for cat in ("entity", "date", "number"):
+        selected.extend(sorted(rng.sample(pools[cat], 10)))
+    return selected
+
+
 def build_paraphrased_ko_passage(item_id: int, claim_ko: str) -> str:
     """Render the paraphrased Korean passage for `item_id` with particle resolution."""
     if item_id not in PARAPHRASED_KO_TEMPLATES:
@@ -427,6 +443,7 @@ def build_audit_records() -> list[dict[str, Any]]:
     """Build full 150-item structured audit table."""
     records: list[dict[str, Any]] = []
     subset_50 = set(get_stratified_clean_subset(seed=42))
+    subset_30 = set(get_stratified_clean_subset_w1(seed=42))
     for i in range(150):
         cat = "entity" if i < 50 else ("date" if i < 100 else "number")
         status, reason = get_item_audit_status(i)
@@ -437,6 +454,7 @@ def build_audit_records() -> list[dict[str, Any]]:
                 "status": status,
                 "is_clean": status == "clean",
                 "in_stratified_clean_50": i in subset_50,
+                "in_stratified_clean_30": i in subset_30,
                 "reason": reason,
             }
         )
@@ -463,6 +481,7 @@ def summarize_audit() -> dict[str, Any]:
         "by_category": by_cat,
         "clean_item_ids": get_clean_item_ids(),
         "stratified_clean_50_ids": get_stratified_clean_subset(seed=42),
+        "stratified_clean_30_ids": get_stratified_clean_subset_w1(seed=42),
     }
 
 

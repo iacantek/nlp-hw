@@ -16,11 +16,13 @@ the peer review and the Homework 2 Revision Plan (W1, W2, W3, Review W3):
    (400 runs/model), substituting Latin-script entities into Korean passages
    to directly test the Hangul script-anchoring hypothesis.
 4. ``scale`` (W1 Model Scale & 3B Precision):
-   Stratified 50-item clean subset (400 runs/config) across Qwen2.5-3B (4-bit & FP16),
-   Llama-3.2-3B (4-bit & FP16), and Qwen2.5-14B (4-bit NF4).
+   Stratified 30-item clean diagnostic subset (10E/10D/10N, 240 runs/config)
+   across Qwen2.5-3B (4-bit & FP16), Llama-3.2-3B (4-bit & FP16), and
+   Qwen2.5-14B (4-bit NF4).
 5. ``fp16_7b8b`` (W1 Native 16-bit Precision Check on 7B/8B):
-   Native FP16 diagnostic on the 50-item stratified clean subset (400 runs/model)
-   for Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct paired directly against 4-bit NF4.
+   Native FP16 diagnostic on the same 30-item stratified clean subset
+   (240 runs/model) for Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct paired
+   directly against 4-bit NF4.
 6. ``analyze``:
    Re-analyzes the base 4,200 runs with item-level cluster bootstrap (B=10,000),
    GEE cluster-robust logistic regression, audited clean-subset (83 items) metrics,
@@ -40,6 +42,8 @@ Usage on Google Colab (T4 GPU):
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
+from datetime import datetime, timezone
 import gc
 import importlib.metadata
 import json
@@ -56,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.audit import (
     get_clean_item_ids,
     get_stratified_clean_subset,
+    get_stratified_clean_subset_w1,
     save_audit_json,
     summarize_audit,
 )
@@ -136,6 +141,52 @@ def _safe_filename(model_id: str) -> str:
     return model_id.replace("/", "__")
 
 
+def _release_backend(backend: Any, backend_type: str) -> None:
+    """Release a loaded model backend and reclaim GPU VRAM cleanly."""
+    del backend
+    gc.collect()
+    if backend_type == "hf":
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+
+def _record_timing_entry(timing_path: Path, entry: dict[str, Any]) -> None:
+    """Persist per-suite wall-clock timing telemetry into ``timing_log.json``."""
+    timing_path.parent.mkdir(parents=True, exist_ok=True)
+    data: dict[str, Any] = {"runs": [], "by_key": {}}
+    if timing_path.exists():
+        try:
+            with open(timing_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                data["runs"] = list(loaded.get("runs", []))
+                data["by_key"] = dict(loaded.get("by_key", {}))
+        except Exception:
+            pass
+
+    key = f"{entry.get('suite', 'unknown')}::{entry.get('model_id')}::{entry.get('quantization')}"
+    data["runs"].append(entry)
+    data["by_key"][key] = entry
+    data["total_load_seconds"] = round(
+        sum(float(v.get("load_seconds", 0.0)) for v in data["by_key"].values()), 2
+    )
+    data["total_inference_seconds"] = round(
+        sum(float(v.get("inference_seconds", 0.0)) for v in data["by_key"].values()), 2
+    )
+    data["total_wall_seconds"] = round(
+        sum(float(v.get("total_seconds", 0.0)) for v in data["by_key"].values()), 2
+    )
+    data["total_wall_minutes"] = round(data["total_wall_seconds"] / 60.0, 2)
+
+    with open(timing_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
 def execute_prompt_suite(
     model_name: str,
     prompts: list[PromptInstance],
@@ -146,9 +197,14 @@ def execute_prompt_suite(
     batch_size: int = 16,
     seed: int = 42,
     resume: bool = True,
+    shared_backend: Any | None = None,
+    shared_load_seconds: float = 0.0,
+    suite_name: str = "",
+    timing_log_path: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run a list of prompts with JSONL checkpointing & return (scored_runs, run_meta)."""
     model_id = resolve_model_id(model_name)
+    started_at_utc = datetime.now(timezone.utc).isoformat()
     completed = (
         load_checkpoint(checkpoint_path, expected_backend=backend_type)
         if resume
@@ -159,10 +215,15 @@ def execute_prompt_suite(
 
     pending = [p for p in prompts if p.run_id not in completed]
     n_total = len(prompts)
+    n_pending = len(pending)
     loaded_repo = model_id
     commit_hash: str | None = None
+    load_seconds = float(shared_load_seconds)
+    inference_seconds = 0.0
+    kv_scoring_state: str | None = None
 
     if not pending:
+        load_seconds = 0.0
         print(
             f"[{model_id} | {quantization}] All {n_total}/{n_total} runs already in {checkpoint_path.name}; skipping inference."
         )
@@ -172,23 +233,28 @@ def execute_prompt_suite(
                 commit_hash = rec.get("commit_hash")
                 break
     else:
-        if backend_type == "simulate":
-            backend: Any = SimulatedModelBackend(model_name=model_id, seed=seed)
-        elif backend_type == "hf":
-            backend = HuggingFaceModelBackend(
-                model_name=model_id,
-                quantization=quantization,
-                max_new_tokens=max_new_tokens,
-            )
+        owns_backend = shared_backend is None
+        if owns_backend:
+            t_load0 = time.time()
+            if backend_type == "simulate":
+                backend: Any = SimulatedModelBackend(model_name=model_id, seed=seed)
+            elif backend_type == "hf":
+                backend = HuggingFaceModelBackend(
+                    model_name=model_id,
+                    quantization=quantization,
+                    max_new_tokens=max_new_tokens,
+                )
+            else:
+                raise ValueError(f"Unknown backend_type: {backend_type!r}")
+            load_seconds = time.time() - t_load0
         else:
-            raise ValueError(f"Unknown backend_type: {backend_type!r}")
+            backend = shared_backend
 
         loaded_repo = getattr(backend, "loaded_repo", model_id)
         commit_hash = getattr(backend, "commit_hash", None)
 
         t0 = time.time()
         eff_batch = max(1, int(batch_size))
-        n_pending = len(pending)
 
         try:
             for start_idx in range(0, n_pending, eff_batch):
@@ -217,30 +283,46 @@ def execute_prompt_suite(
                     rem_sec = (n_pending - newly_done) / max(rate, 1e-6)
                     print(
                         f"[{model_id} | {quantization} | {checkpoint_path.stem}] "
-                        f"{done_so_far}/{n_total} ({elapsed:.1f}s, ETA {rem_sec/60.0:.1f}m)"
+                        f"{done_so_far}/{n_total} ({elapsed:.1f}s, {rate:.2f} runs/s, ETA {rem_sec/60.0:.1f}m)"
                     )
+            inference_seconds = time.time() - t0
+            kv_scoring_state = getattr(backend, "_kv_scoring_state", None)
         finally:
-            del backend
-            gc.collect()
-            if backend_type == "hf":
-                try:
-                    import torch
+            if owns_backend:
+                _release_backend(backend, backend_type)
 
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
-                except Exception:
-                    pass
+    finished_at_utc = datetime.now(timezone.utc).isoformat()
+    total_seconds = load_seconds + inference_seconds
+    runs_per_sec = (n_pending / inference_seconds) if inference_seconds > 0 else 0.0
+    if n_pending > 0:
+        print(
+            f"[TIMING] {suite_name or checkpoint_path.stem} | {model_id} ({quantization}): "
+            f"{n_pending}/{n_total} new in {inference_seconds:.1f}s "
+            f"({inference_seconds/60.0:.2f}m, {runs_per_sec:.2f} runs/s, load {load_seconds:.1f}s)"
+        )
 
     scored_runs = [completed[p.run_id] for p in prompts]
     meta = {
+        "suite": suite_name or checkpoint_path.stem,
         "model_id": model_id,
         "loaded_repo": loaded_repo,
         "commit_hash": commit_hash,
         "quantization": quantization,
         "backend": backend_type,
         "n_runs": len(scored_runs),
+        "n_newly_executed": n_pending,
+        "reused_backend": shared_backend is not None,
+        "kv_scoring_state": kv_scoring_state,
+        "load_seconds": round(load_seconds, 2),
+        "inference_seconds": round(inference_seconds, 2),
+        "total_seconds": round(total_seconds, 2),
+        "runs_per_sec": round(runs_per_sec, 3),
+        "started_at_utc": started_at_utc,
+        "finished_at_utc": finished_at_utc,
         "checkpoint": str(checkpoint_path),
     }
+    if timing_log_path is not None and n_pending > 0:
+        _record_timing_entry(timing_log_path, meta)
     return scored_runs, meta
 
 
@@ -266,6 +348,7 @@ def aggregate_all_results(
     """Aggregate base 4,200 runs + all completed HW3 extension JSONLs into unified JSON summaries."""
     clean_ids = set(get_clean_item_ids())
     subset_50_ids = set(get_stratified_clean_subset(seed=42))
+    subset_30_ids = set(get_stratified_clean_subset_w1(seed=42))
     save_audit_json()
 
     # 1. Re-analyze base runs with item-level cluster bootstrap, GEE, order-averaged ensemble, and clean_83
@@ -277,6 +360,7 @@ def aggregate_all_results(
             "n_items_all": 150,
             "n_items_clean": len(clean_ids),
             "n_items_stratified_clean_50": len(subset_50_ids),
+            "n_items_stratified_clean_30_w1": len(subset_30_ids),
             "audit_summary": summarize_audit(),
         },
         "models": {},
@@ -298,6 +382,19 @@ def aggregate_all_results(
         analysis["sampled_examples"] = sample_qualitative_examples(runs, seed=seed, k=8)
         base_summary["models"][model_id] = analysis
 
+    # Load optional wall-clock execution timing logs for traceability
+    timing_meta: dict[str, Any] = {}
+    for t_key, t_file in [
+        ("suite_timing", hw3_dir / "timing_log.json"),
+        ("notebook_timing", hw3_dir / "notebook_timing.json"),
+    ]:
+        if t_file.exists():
+            try:
+                with open(t_file, "r", encoding="utf-8") as tf:
+                    timing_meta[t_key] = json.load(tf)
+            except Exception:
+                pass
+
     # 2. Aggregate HW3 extensions
     hw3_summary: dict[str, Any] = {
         "metadata": {
@@ -305,7 +402,10 @@ def aggregate_all_results(
             "n_boot": n_boot,
             "clean_83_count": len(clean_ids),
             "stratified_clean_50_ids": sorted(subset_50_ids),
+            "stratified_clean_30_ids": sorted(subset_30_ids),
+            "w1_diagnostic_n_items": len(subset_30_ids),
             "audit_summary": summarize_audit(),
+            **timing_meta,
         },
         "mitigations_w2": {},
         "majority_k3_w3": {},
@@ -480,33 +580,37 @@ def aggregate_all_results(
             sc_entry[scope_name] = scope_out
         hw3_summary["script_control_review_w3"][model_id] = sc_entry
 
-    # --- W1: Precision (4-bit vs FP16) & Model Scale (3B, 7B/8B, 14B) on CLEAN_SUBSET_50 ---
+    # --- W1: Precision (4-bit vs FP16) & Model Scale (3B, 7B/8B, 14B) on CLEAN_SUBSET_30 ---
     w1_configs = [
         ("qwen3b_4bit", "Qwen/Qwen2.5-3B-Instruct", "4bit", hw3_dir / "scale_Qwen__Qwen2.5-3B-Instruct_4bit.jsonl"),
         ("qwen3b_fp16", "Qwen/Qwen2.5-3B-Instruct", "fp16", hw3_dir / "scale_Qwen__Qwen2.5-3B-Instruct_fp16.jsonl"),
-        ("qwen7b_4bit", "Qwen/Qwen2.5-7B-Instruct", "4bit", None),  # from base runs filtered to 50
+        ("qwen7b_4bit", "Qwen/Qwen2.5-7B-Instruct", "4bit", None),  # from base runs filtered to 30
         ("qwen7b_fp16", "Qwen/Qwen2.5-7B-Instruct", "fp16", hw3_dir / "fp16_Qwen__Qwen2.5-7B-Instruct_fp16.jsonl"),
         ("qwen14b_4bit", "Qwen/Qwen2.5-14B-Instruct", "4bit", hw3_dir / "scale_Qwen__Qwen2.5-14B-Instruct_4bit.jsonl"),
         ("llama3b_4bit", "meta-llama/Llama-3.2-3B-Instruct", "4bit", hw3_dir / "scale_meta-llama__Llama-3.2-3B-Instruct_4bit.jsonl"),
         ("llama3b_fp16", "meta-llama/Llama-3.2-3B-Instruct", "fp16", hw3_dir / "scale_meta-llama__Llama-3.2-3B-Instruct_fp16.jsonl"),
-        ("llama8b_4bit", "meta-llama/Llama-3.1-8B-Instruct", "4bit", None),  # from base runs filtered to 50
+        ("llama8b_4bit", "meta-llama/Llama-3.1-8B-Instruct", "4bit", None),  # from base runs filtered to 30
         ("llama8b_fp16", "meta-llama/Llama-3.1-8B-Instruct", "fp16", hw3_dir / "fp16_meta-llama__Llama-3.1-8B-Instruct_fp16.jsonl"),
     ]
     w1_runs_map: dict[str, list[dict[str, Any]]] = {}
-    w1_results: dict[str, Any] = {"configs": {}, "paired_comparisons": {}}
+    w1_results: dict[str, Any] = {
+        "n_items": len(subset_30_ids),
+        "configs": {},
+        "paired_comparisons": {},
+    }
 
     for cfg_key, model_id, quant, path in w1_configs:
         if path is None:
             runs = [
                 r
                 for r in base_runs_by_model.get(model_id, [])
-                if r.get("condition") == "cross_lingual" and int(r["item_id"]) in subset_50_ids
+                if r.get("condition") == "cross_lingual" and int(r["item_id"]) in subset_30_ids
             ]
         else:
             runs = [
                 r
                 for r in _load_jsonl_if_exists(path)
-                if int(r["item_id"]) in subset_50_ids
+                if int(r["item_id"]) in subset_30_ids
             ]
         if not runs:
             continue
@@ -588,20 +692,26 @@ def run_hw3_suite(
     hw3_dir = res_dir / "hw3"
     hw3_dir.mkdir(parents=True, exist_ok=True)
 
-    # Record runtime package & GPU environment
-    env_info = collect_environment_versions()
-    with open(hw3_dir / "env_versions.json", "w", encoding="utf-8") as f:
-        json.dump(env_info, f, indent=2)
+    # Record runtime package & GPU environment (preserve GPU telemetry on --analyze-only)
+    env_path = hw3_dir / "env_versions.json"
+    if not analyze_only or not env_path.exists():
+        env_info = collect_environment_versions()
+        with open(env_path, "w", encoding="utf-8") as f:
+            json.dump(env_info, f, indent=2)
 
     allowed_models: set[str] | None = (
         {resolve_model_id(m) for m in models_filter} if models_filter else None
     )
 
+    timing_log_path = hw3_dir / "timing_log.json"
+
     if not analyze_only:
         all_examples = load_conflict_dataset()
         ex_by_id = {ex.id: ex for ex in all_examples}
         subset_50_ids = get_stratified_clean_subset(seed=42)
+        subset_30_ids = get_stratified_clean_subset_w1(seed=42)
         examples_50 = [ex_by_id[i] for i in subset_50_ids]
+        examples_30 = [ex_by_id[i] for i in subset_30_ids]
         examples_entity = [ex for ex in all_examples if ex.category == "entity"]
 
         expanded = (
@@ -610,107 +720,158 @@ def run_hw3_suite(
             else suites
         )
 
-        # 1. W2: Language-Neutral Verification Prompting (150 items x 8 = 1,200 runs/model)
-        if "verify" in expanded:
-            verify_prompts = build_verification_prompts(all_examples)
-            for _alias, model_id in PRIMARY_MODELS:
-                if allowed_models and model_id not in allowed_models:
-                    continue
-                ckpt = hw3_dir / f"verify_{_safe_filename(model_id)}_4bit.jsonl"
-                execute_prompt_suite(
-                    model_name=model_id,
-                    prompts=verify_prompts,
-                    checkpoint_path=ckpt,
-                    backend_type=backend,
-                    quantization="4bit",
-                    max_new_tokens=max_new_tokens,
-                    batch_size=batch_size,
-                    seed=seed,
-                    resume=resume,
+        # Build prompt lists once
+        verify_prompts = (
+            build_verification_prompts(all_examples) if "verify" in expanded else []
+        )
+        k3_prompts = (
+            build_majority_k3_prompts(examples_50) if "majority_k3" in expanded else []
+        )
+        sc_prompts = (
+            build_script_control_prompts(examples_entity)
+            if "script_control" in expanded
+            else []
+        )
+        w1_prompts = (
+            build_cross_lingual_only_prompts(examples_30)
+            if ("scale" in expanded or "fp16_7b8b" in expanded)
+            else []
+        )
+
+        # Plan jobs grouped by (model_id, quantization) so each loaded checkpoint is
+        # reused across verify / majority_k3 / script_control without redundant reloads.
+        grouped_jobs: OrderedDict[
+            tuple[str, str], list[tuple[str, int, list[PromptInstance], Path]]
+        ] = OrderedDict()
+
+        def _add_job(
+            s_name: str,
+            m_id: str,
+            quant: str,
+            bs: int,
+            p_list: list[PromptInstance],
+            ckpt: Path,
+        ) -> None:
+            if allowed_models and m_id not in allowed_models:
+                return
+            grouped_jobs.setdefault((m_id, quant), []).append((s_name, bs, p_list, ckpt))
+
+        # Primary 7B/8B models: group 4-bit suites together, followed immediately by FP16
+        for _alias, model_id in PRIMARY_MODELS:
+            if "verify" in expanded:
+                _add_job(
+                    "verify",
+                    model_id,
+                    "4bit",
+                    batch_size,
+                    verify_prompts,
+                    hw3_dir / f"verify_{_safe_filename(model_id)}_4bit.jsonl",
+                )
+            if "majority_k3" in expanded:
+                _add_job(
+                    "majority_k3",
+                    model_id,
+                    "4bit",
+                    batch_size,
+                    k3_prompts,
+                    hw3_dir / f"majority_k3_{_safe_filename(model_id)}_4bit.jsonl",
+                )
+            if "script_control" in expanded:
+                _add_job(
+                    "script_control",
+                    model_id,
+                    "4bit",
+                    batch_size,
+                    sc_prompts,
+                    hw3_dir / f"script_control_{_safe_filename(model_id)}_4bit.jsonl",
+                )
+            if "fp16_7b8b" in expanded:
+                _add_job(
+                    "fp16_7b8b",
+                    model_id,
+                    "fp16",
+                    min(4, batch_size),
+                    w1_prompts,
+                    hw3_dir / f"fp16_{_safe_filename(model_id)}_fp16.jsonl",
                 )
 
-        # 2. W3: Majority-Vote Conflict Ablation (k=3 on 50 clean items x 12 = 600 runs/model)
-        if "majority_k3" in expanded:
-            k3_prompts = build_majority_k3_prompts(examples_50)
-            for _alias, model_id in PRIMARY_MODELS:
-                if allowed_models and model_id not in allowed_models:
-                    continue
-                ckpt = hw3_dir / f"majority_k3_{_safe_filename(model_id)}_4bit.jsonl"
-                execute_prompt_suite(
-                    model_name=model_id,
-                    prompts=k3_prompts,
-                    checkpoint_path=ckpt,
-                    backend_type=backend,
-                    quantization="4bit",
-                    max_new_tokens=max_new_tokens,
-                    batch_size=batch_size,
-                    seed=seed,
-                    resume=resume,
-                )
-
-        # 3. Review W3: Latin-in-Korean Script Control (50 entity items x 8 = 400 runs/model)
-        if "script_control" in expanded:
-            sc_prompts = build_script_control_prompts(examples_entity)
-            for _alias, model_id in PRIMARY_MODELS:
-                if allowed_models and model_id not in allowed_models:
-                    continue
-                ckpt = hw3_dir / f"script_control_{_safe_filename(model_id)}_4bit.jsonl"
-                execute_prompt_suite(
-                    model_name=model_id,
-                    prompts=sc_prompts,
-                    checkpoint_path=ckpt,
-                    backend_type=backend,
-                    quantization="4bit",
-                    max_new_tokens=max_new_tokens,
-                    batch_size=batch_size,
-                    seed=seed,
-                    resume=resume,
-                )
-
-        # 4. W1: Model Scale & 3B Precision (50 clean items x 8 = 400 runs/config)
+        # W1 Scale & 3B precision jobs (30-item stratified clean diagnostic subset)
         if "scale" in expanded:
-            w1_prompts = build_cross_lingual_only_prompts(examples_50)
             scale_jobs = [
                 ("Qwen/Qwen2.5-3B-Instruct", "4bit", batch_size),
                 ("Qwen/Qwen2.5-3B-Instruct", "fp16", batch_size),
                 ("meta-llama/Llama-3.2-3B-Instruct", "4bit", batch_size),
                 ("meta-llama/Llama-3.2-3B-Instruct", "fp16", batch_size),
-                ("Qwen/Qwen2.5-14B-Instruct", "4bit", min(4, batch_size)),
+                ("Qwen/Qwen2.5-14B-Instruct", "4bit", min(8, batch_size)),
             ]
             for model_id, quant, bs in scale_jobs:
-                if allowed_models and model_id not in allowed_models:
-                    continue
-                ckpt = hw3_dir / f"scale_{_safe_filename(model_id)}_{quant}.jsonl"
-                execute_prompt_suite(
-                    model_name=model_id,
-                    prompts=w1_prompts,
-                    checkpoint_path=ckpt,
-                    backend_type=backend,
-                    quantization=quant,
-                    max_new_tokens=max_new_tokens,
-                    batch_size=bs,
-                    seed=seed,
-                    resume=resume,
+                _add_job(
+                    "scale",
+                    model_id,
+                    quant,
+                    bs,
+                    w1_prompts,
+                    hw3_dir / f"scale_{_safe_filename(model_id)}_{quant}.jsonl",
                 )
 
-        # 5. W1: Native FP16 Precision Check on 7B/8B (50 clean items x 8 = 400 runs/model)
-        if "fp16_7b8b" in expanded:
-            w1_prompts = build_cross_lingual_only_prompts(examples_50)
-            for _alias, model_id in PRIMARY_MODELS:
-                if allowed_models and model_id not in allowed_models:
-                    continue
-                ckpt = hw3_dir / f"fp16_{_safe_filename(model_id)}_fp16.jsonl"
-                execute_prompt_suite(
-                    model_name=model_id,
-                    prompts=w1_prompts,
-                    checkpoint_path=ckpt,
-                    backend_type=backend,
-                    quantization="fp16",
-                    max_new_tokens=max_new_tokens,
-                    batch_size=min(4, batch_size),
-                    seed=seed,
-                    resume=resume,
+        # Execute each (model_id, quantization) group with a single shared model load
+        for (model_id, quant), jobs in grouped_jobs.items():
+            has_pending = False
+            for _s_name, _bs, job_prompts, job_ckpt in jobs:
+                existing = (
+                    load_checkpoint(job_ckpt, expected_backend=backend)
+                    if resume
+                    else {}
                 )
+                if any(p.run_id not in existing for p in job_prompts):
+                    has_pending = True
+                    break
+
+            shared_backend: Any | None = None
+            group_load_sec = 0.0
+            if has_pending:
+                t_load0 = time.time()
+                if backend == "simulate":
+                    shared_backend = SimulatedModelBackend(model_name=model_id, seed=seed)
+                elif backend == "hf":
+                    shared_backend = HuggingFaceModelBackend(
+                        model_name=model_id,
+                        quantization=quant,
+                        max_new_tokens=max_new_tokens,
+                    )
+                else:
+                    raise ValueError(f"Unknown backend: {backend!r}")
+                group_load_sec = time.time() - t_load0
+                if len(jobs) > 1:
+                    suite_names = ", ".join(j[0] for j in jobs)
+                    print(
+                        f"[SharedLoad] Loaded {model_id} ({quant}) once in {group_load_sec:.1f}s "
+                        f"for suites: {suite_names}"
+                    )
+
+            try:
+                load_sec_to_attribute = group_load_sec
+                for s_name, bs, job_prompts, job_ckpt in jobs:
+                    _runs, run_meta = execute_prompt_suite(
+                        model_name=model_id,
+                        prompts=job_prompts,
+                        checkpoint_path=job_ckpt,
+                        backend_type=backend,
+                        quantization=quant,
+                        max_new_tokens=max_new_tokens,
+                        batch_size=bs,
+                        seed=seed,
+                        resume=resume,
+                        shared_backend=shared_backend,
+                        shared_load_seconds=load_sec_to_attribute,
+                        suite_name=s_name,
+                        timing_log_path=timing_log_path,
+                    )
+                    if run_meta.get("n_newly_executed", 0) > 0:
+                        load_sec_to_attribute = 0.0
+            finally:
+                if shared_backend is not None:
+                    _release_backend(shared_backend, backend)
 
     return aggregate_all_results(
         results_dir=res_dir,
@@ -754,7 +915,7 @@ def main() -> None:
         "--batch-size",
         type=int,
         default=16,
-        help="Batch size for 4-bit / 3B runs (14B & 7B/8B FP16 auto-cap at 4).",
+        help="Batch size for 4-bit / 3B runs (14B 4-bit auto-caps at 8; 7B/8B FP16 auto-caps at 4).",
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", type=str, default="results")

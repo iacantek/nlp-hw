@@ -295,7 +295,7 @@ class HuggingFaceModelBackend:
             if os.path.exists(offload_dir):
                 shutil.rmtree(offload_dir, ignore_errors=True)
             os.makedirs(offload_dir, exist_ok=True)
-            gpu_cap = "14GiB" if self.quantization == "4bit" else "12.5GiB"
+            gpu_cap = "13.5GiB" if self.quantization == "4bit" else "12.5GiB"
             load_kwargs["max_memory"] = {0: gpu_cap, "cpu": "10GiB"}
             load_kwargs["offload_folder"] = offload_dir
 
@@ -340,7 +340,9 @@ class HuggingFaceModelBackend:
         self.commit_hash = getattr(
             getattr(self.model, "config", None), "_commit_hash", None
         )
-        self._cand_chunk_size = 4 if needs_offload_guard else 16
+        self._cand_chunk_size = 4 if needs_offload_guard else 8
+        self._kv_scoring_state: str = "unverified"
+        self._supports_logits_to_keep: bool | None = None
 
         if self.tokenizer.pad_token_id is None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
@@ -422,6 +424,88 @@ class HuggingFaceModelBackend:
                 return p.device
         return "cpu"
 
+    @staticmethod
+    def _crop_kv_cache_to(kv_cache: Any, target_len: int) -> bool:
+        """Trim a Hugging Face DynamicCache back to exactly ``target_len`` tokens (v4 & v5 safe)."""
+        if (
+            kv_cache is None
+            or not hasattr(kv_cache, "get_seq_length")
+            or not hasattr(kv_cache, "crop")
+        ):
+            return False
+        cur_len = int(kv_cache.get_seq_length())
+        delta = cur_len - int(target_len)
+        if delta < 0:
+            return False
+        if delta == 0:
+            return True
+        try:
+            # Negative delta removes `delta` trailing tokens in both transformers v4 and v5
+            kv_cache.crop(-delta)
+        except Exception:
+            try:
+                kv_cache.crop(int(target_len))
+            except Exception:
+                return False
+        return int(kv_cache.get_seq_length()) == int(target_len)
+
+    def _forward_model(
+        self,
+        input_ids: Any,
+        attention_mask: Any,
+        logits_to_keep: int | None = None,
+        **extra_kwargs: Any,
+    ) -> Any:
+        """Call ``self.model`` with optional ``logits_to_keep`` to avoid full-vocab OOM allocations."""
+        kwargs: dict[str, Any] = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+        }
+        if hasattr(self.model, "config"):
+            kwargs.setdefault("use_cache", False)
+            kwargs.update(extra_kwargs)
+            if (
+                logits_to_keep is not None
+                and getattr(self, "_supports_logits_to_keep", None) is not False
+            ):
+                try:
+                    out = self.model(**kwargs, logits_to_keep=logits_to_keep)
+                    self._supports_logits_to_keep = True
+                    return out
+                except TypeError:
+                    self._supports_logits_to_keep = False
+        return self.model(**kwargs)
+
+    def _tokenize_prompt_candidates(
+        self,
+        prompt: PromptInstance,
+        prompt_text: str,
+        prompt_ids: list[int],
+    ) -> tuple[list[tuple[str, list[int]]], dict[str, float]]:
+        """Tokenize unique candidate answer strings into exact continuation token IDs."""
+        n_prefix = len(prompt_ids)
+        cands = [
+            prompt.claim_a_en,
+            prompt.claim_a_ko,
+            prompt.claim_b_en,
+            prompt.claim_b_ko,
+        ]
+        unique_cands = list(dict.fromkeys(c.strip() for c in cands if c.strip()))
+        valid: list[tuple[str, list[int]]] = []
+        defaults: dict[str, float] = {}
+        for cand in unique_cands:
+            full_ids = self.tokenizer.encode(
+                prompt_text + cand, add_special_tokens=False
+            )
+            if len(full_ids) <= n_prefix or full_ids[:n_prefix] != prompt_ids:
+                cand_ids = self.tokenizer.encode(cand, add_special_tokens=False)
+                full_ids = prompt_ids + cand_ids
+            if len(full_ids) > n_prefix:
+                valid.append((cand, full_ids[n_prefix:]))
+            else:
+                defaults[cand] = -20.0
+        return valid, defaults
+
     def _score_candidates(
         self, prompt_text: str, prompt_ids: list[int], candidates: list[str]
     ) -> dict[str, float]:
@@ -459,6 +543,7 @@ class HuggingFaceModelBackend:
             return results
 
         max_len = max(len(s) for s in seqs)
+        tail_keep = max(1, max_len - n_prefix + 1)
         batch_ids = [s + [pad_id] * (max_len - len(s)) for s in seqs]
         batch_mask = [[1] * len(s) + [0] * (max_len - len(s)) for s in seqs]
 
@@ -466,23 +551,20 @@ class HuggingFaceModelBackend:
         mask_tensor = torch.tensor(batch_mask, dtype=torch.long, device=device)
 
         with torch.no_grad():
-            if hasattr(self.model, "config"):
-                outputs = self.model(
-                    input_ids=input_tensor,
-                    attention_mask=mask_tensor,
-                    use_cache=False,
-                )
-            else:
-                outputs = self.model(
-                    input_ids=input_tensor,
-                    attention_mask=mask_tensor,
-                )
+            outputs = self._forward_model(
+                input_ids=input_tensor,
+                attention_mask=mask_tensor,
+                logits_to_keep=tail_keep,
+            )
             logits = outputs.logits
 
+        offset = (max_len - int(logits.shape[1])) if hasattr(logits, "shape") else 0
         logits_device = getattr(logits, "device", device)
         for b_idx, (cand, full_ids) in enumerate(zip(valid_cands, seqs)):
             seq_len = len(full_ids)
-            step_logits = logits[b_idx, n_prefix - 1 : seq_len - 1, :].float()
+            start_pos = (n_prefix - 1) - offset
+            end_pos = (seq_len - 1) - offset
+            step_logits = logits[b_idx, start_pos:end_pos, :].float()
             log_probs = torch.log_softmax(step_logits, dim=-1)
             target_ids = torch.tensor(
                 full_ids[n_prefix:seq_len], dtype=torch.long, device=logits_device
@@ -495,12 +577,126 @@ class HuggingFaceModelBackend:
 
         return results
 
+    def _score_candidates_with_prefix_kv(
+        self,
+        prompts: list[PromptInstance],
+        prompt_texts: list[str],
+        prompt_ids_list: list[list[int]],
+        max_prompt_len: int,
+        attention_mask: Any,
+        prefix_kv: Any,
+    ) -> list[dict[str, float]]:
+        """Score all candidates across a batch by reusing the prefilled prompt KV cache.
+
+        Crops ``prefix_kv`` back to ``max_prompt_len - 1`` (all prompt tokens before
+        the final prompt token) and scores each candidate slot by feeding only
+        ``[last_prompt_token] + cand_ids[:-1]`` (~1-5 tokens), eliminating redundant
+        full-prompt prefills and giant ``(B, P, V)`` logit allocations.
+        """
+        torch = self.torch
+        device = self._get_input_device()
+        pad_id = (
+            self.tokenizer.pad_token_id
+            if self.tokenizer.pad_token_id is not None
+            else 0
+        )
+
+        p_base = max_prompt_len - 1
+        if p_base < 1 or not self._crop_kv_cache_to(prefix_kv, p_base):
+            raise RuntimeError(
+                f"Cannot crop prefix KV cache to p_base={p_base} "
+                f"(current seq_len={getattr(prefix_kv, 'get_seq_length', lambda: -1)()})"
+            )
+
+        per_prompt_cands: list[list[tuple[str, list[int]]]] = []
+        lp_maps: list[dict[str, float]] = []
+        for prompt, prompt_text, prompt_ids in zip(prompts, prompt_texts, prompt_ids_list):
+            valid, defaults = self._tokenize_prompt_candidates(
+                prompt, prompt_text, prompt_ids
+            )
+            per_prompt_cands.append(valid)
+            lp_maps.append(defaults)
+
+        max_slots = max((len(lst) for lst in per_prompt_cands), default=0)
+        if max_slots == 0:
+            return lp_maps
+
+        last_prompt_toks = [ids[-1] for ids in prompt_ids_list]
+        prompt_lengths = torch.tensor(
+            [len(ids) for ids in prompt_ids_list], dtype=torch.long, device=device
+        )
+        base_attn_mask = attention_mask[:, :p_base]
+        batch_size = len(prompts)
+
+        for slot_idx in range(max_slots):
+            slot_inputs: list[list[int]] = []
+            for b_idx in range(batch_size):
+                if slot_idx < len(per_prompt_cands[b_idx]):
+                    _cand, cand_ids = per_prompt_cands[b_idx][slot_idx]
+                    slot_inputs.append([last_prompt_toks[b_idx]] + cand_ids[:-1])
+                else:
+                    slot_inputs.append([last_prompt_toks[b_idx]])
+
+            max_slot_len = max(len(x) for x in slot_inputs)
+            padded_slot_ids = [
+                seq + [pad_id] * (max_slot_len - len(seq)) for seq in slot_inputs
+            ]
+            slot_ids_tensor = torch.tensor(
+                padded_slot_ids, dtype=torch.long, device=device
+            )
+            slot_ones = torch.ones(
+                (batch_size, max_slot_len), dtype=torch.long, device=device
+            )
+            full_mask = torch.cat([base_attn_mask, slot_ones], dim=1)
+            pos_ids = (prompt_lengths - 1).unsqueeze(1) + torch.arange(
+                max_slot_len, dtype=torch.long, device=device
+            ).unsqueeze(0)
+            cache_pos = torch.arange(
+                p_base, p_base + max_slot_len, dtype=torch.long, device=device
+            )
+
+            with torch.no_grad():
+                outputs = self.model(
+                    input_ids=slot_ids_tensor,
+                    attention_mask=full_mask,
+                    position_ids=pos_ids,
+                    cache_position=cache_pos,
+                    past_key_values=prefix_kv,
+                    use_cache=True,
+                )
+                logits = outputs.logits
+
+            if not self._crop_kv_cache_to(prefix_kv, p_base):
+                raise RuntimeError(
+                    f"Failed to restore KV cache back to p_base={p_base} "
+                    f"(got {prefix_kv.get_seq_length()})"
+                )
+
+            logits_device = getattr(logits, "device", device)
+            for b_idx in range(batch_size):
+                if slot_idx >= len(per_prompt_cands[b_idx]):
+                    continue
+                cand, cand_ids = per_prompt_cands[b_idx][slot_idx]
+                cand_len = len(cand_ids)
+                step_logits = logits[b_idx, :cand_len, :].float()
+                log_probs = torch.log_softmax(step_logits, dim=-1)
+                target_ids = torch.tensor(
+                    cand_ids, dtype=torch.long, device=logits_device
+                )
+                token_lps = log_probs.gather(
+                    dim=-1, index=target_ids.unsqueeze(-1)
+                ).squeeze(-1)
+                mean_lp = float(token_lps.mean().item())
+                lp_maps[b_idx][cand] = mean_lp if not math.isinf(mean_lp) else -20.0
+
+        return lp_maps
+
     def _score_candidates_batch(
         self,
         prompts: list[PromptInstance],
         prompt_texts: list[str],
         prompt_ids_list: list[list[int]],
-        cand_chunk_size: int = 16,
+        cand_chunk_size: int = 8,
     ) -> list[dict[str, float]]:
         """Compute length-normalized teacher-forced candidate log-probabilities across a batch of prompts."""
         torch = self.torch
@@ -520,29 +716,22 @@ class HuggingFaceModelBackend:
             zip(prompts, prompt_texts, prompt_ids_list)
         ):
             n_prefix = len(prompt_ids)
-            cands = [
-                prompt.claim_a_en,
-                prompt.claim_a_ko,
-                prompt.claim_b_en,
-                prompt.claim_b_ko,
-            ]
-            unique_cands = list(dict.fromkeys(c.strip() for c in cands if c.strip()))
-            for cand in unique_cands:
-                full_ids = self.tokenizer.encode(
-                    prompt_text + cand, add_special_tokens=False
-                )
-                if len(full_ids) <= n_prefix or full_ids[:n_prefix] != prompt_ids:
-                    cand_ids = self.tokenizer.encode(cand, add_special_tokens=False)
-                    full_ids = prompt_ids + cand_ids
-                if len(full_ids) > n_prefix:
-                    flat_items.append((p_idx, cand, n_prefix, full_ids))
-                else:
-                    lp_maps[p_idx][cand] = -20.0
+            valid, defaults = self._tokenize_prompt_candidates(
+                prompt, prompt_text, prompt_ids
+            )
+            lp_maps[p_idx].update(defaults)
+            for cand, cand_ids in valid:
+                flat_items.append((p_idx, cand, n_prefix, prompt_ids + cand_ids))
+
+        # Sort by total sequence length to minimize padding and logits_to_keep tail width
+        flat_items.sort(key=lambda item: len(item[3]))
 
         for start in range(0, len(flat_items), cand_chunk_size):
             chunk = flat_items[start : start + cand_chunk_size]
             seqs = [item[3] for item in chunk]
+            min_prefix = min(item[2] for item in chunk)
             max_len = max(len(s) for s in seqs)
+            tail_keep = max(1, max_len - min_prefix + 1)
             batch_ids = [s + [pad_id] * (max_len - len(s)) for s in seqs]
             batch_mask = [[1] * len(s) + [0] * (max_len - len(s)) for s in seqs]
 
@@ -550,23 +739,22 @@ class HuggingFaceModelBackend:
             mask_tensor = torch.tensor(batch_mask, dtype=torch.long, device=device)
 
             with torch.no_grad():
-                if hasattr(self.model, "config"):
-                    outputs = self.model(
-                        input_ids=input_tensor,
-                        attention_mask=mask_tensor,
-                        use_cache=False,
-                    )
-                else:
-                    outputs = self.model(
-                        input_ids=input_tensor,
-                        attention_mask=mask_tensor,
-                    )
+                outputs = self._forward_model(
+                    input_ids=input_tensor,
+                    attention_mask=mask_tensor,
+                    logits_to_keep=tail_keep,
+                )
                 logits = outputs.logits
 
+            offset = (
+                (max_len - int(logits.shape[1])) if hasattr(logits, "shape") else 0
+            )
             logits_device = getattr(logits, "device", device)
             for b_idx, (p_idx, cand, n_prefix, full_ids) in enumerate(chunk):
                 seq_len = len(full_ids)
-                step_logits = logits[b_idx, n_prefix - 1 : seq_len - 1, :].float()
+                start_pos = (n_prefix - 1) - offset
+                end_pos = (seq_len - 1) - offset
+                step_logits = logits[b_idx, start_pos:end_pos, :].float()
                 log_probs = torch.log_softmax(step_logits, dim=-1)
                 target_ids = torch.tensor(
                     full_ids[n_prefix:seq_len], dtype=torch.long, device=logits_device
@@ -580,7 +768,7 @@ class HuggingFaceModelBackend:
         return lp_maps
 
     def evaluate_batch(self, prompts: list[PromptInstance]) -> list[dict[str, Any]]:
-        """Evaluate a batch of prompts in parallel (batched generation + batched candidate scoring)."""
+        """Evaluate a batch of prompts in parallel (batched generation + KV-cached candidate scoring)."""
         if not prompts:
             return []
         torch = self.torch
@@ -620,8 +808,23 @@ class HuggingFaceModelBackend:
         if stop_ids:
             gen_kwargs["eos_token_id"] = stop_ids
 
+        kv_state = getattr(self, "_kv_scoring_state", "unverified")
+        want_kv_cache = hasattr(self.model, "config") and kv_state != "disabled"
+        if want_kv_cache:
+            gen_kwargs["return_dict_in_generate"] = True
+            gen_kwargs["use_cache"] = True
+
         with torch.no_grad():
-            gen_ids = self.model.generate(**gen_kwargs)
+            gen_out = self.model.generate(**gen_kwargs)
+
+        if hasattr(gen_out, "sequences"):
+            gen_ids = gen_out.sequences
+            prefix_kv = getattr(gen_out, "past_key_values", None)
+            if prefix_kv is None:
+                prefix_kv = getattr(gen_out, "cache", None)
+        else:
+            gen_ids = gen_out
+            prefix_kv = None
 
         first_lines: list[str] = []
         for b_idx in range(len(prompts)):
@@ -629,10 +832,74 @@ class HuggingFaceModelBackend:
             generated_text = self._decode_tokens(new_tokens).strip()
             first_lines.append(self._extract_first_line(generated_text))
 
-        cand_chunk = getattr(self, "_cand_chunk_size", 16)
-        lp_maps = self._score_candidates_batch(
-            prompts, prompt_texts, prompt_ids_list, cand_chunk_size=cand_chunk
-        )
+        lp_maps: list[dict[str, float]] | None = None
+        min_prompt_len = min(len(ids) for ids in prompt_ids_list)
+        if (
+            prefix_kv is not None
+            and max_prompt_len >= 2
+            and min_prompt_len >= 1
+            and kv_state != "disabled"
+        ):
+            try:
+                lp_maps = self._score_candidates_with_prefix_kv(
+                    prompts=prompts,
+                    prompt_texts=prompt_texts,
+                    prompt_ids_list=prompt_ids_list,
+                    max_prompt_len=max_prompt_len,
+                    attention_mask=attention_mask,
+                    prefix_kv=prefix_kv,
+                )
+                if kv_state == "unverified":
+                    # Verify against uncached scoring on the shortest (most left-padded) prompt
+                    check_idx = min(
+                        range(len(prompts)), key=lambda idx: len(prompt_ids_list[idx])
+                    )
+                    chk_p = prompts[check_idx]
+                    ref_lp = self._score_candidates(
+                        prompt_texts[check_idx],
+                        prompt_ids_list[check_idx],
+                        [
+                            chk_p.claim_a_en,
+                            chk_p.claim_a_ko,
+                            chk_p.claim_b_en,
+                            chk_p.claim_b_ko,
+                        ],
+                    )
+                    max_diff = max(
+                        (
+                            abs(lp_maps[check_idx].get(k, -20.0) - v)
+                            for k, v in ref_lp.items()
+                        ),
+                        default=0.0,
+                    )
+                    if max_diff < 0.08:
+                        self._kv_scoring_state = "enabled"
+                        print(
+                            f"[Speed] Verified KV-cache prefix candidate scoring "
+                            f"(max |delta_lp| = {max_diff:.5f}); enabled."
+                        )
+                    else:
+                        self._kv_scoring_state = "disabled"
+                        print(
+                            f"[Warning] KV-cache scoring check diff={max_diff:.4f} >= 0.08; "
+                            f"falling back to logits_to_keep scoring."
+                        )
+                        lp_maps = None
+            except Exception as exc:
+                self._kv_scoring_state = "disabled"
+                print(
+                    f"[Info] KV-cache candidate scoring unavailable ({exc}); "
+                    f"falling back to logits_to_keep scoring."
+                )
+                lp_maps = None
+            finally:
+                del prefix_kv
+
+        if lp_maps is None:
+            cand_chunk = getattr(self, "_cand_chunk_size", 8)
+            lp_maps = self._score_candidates_batch(
+                prompts, prompt_texts, prompt_ids_list, cand_chunk_size=cand_chunk
+            )
 
         scored_batch: list[dict[str, Any]] = []
         for prompt, first_line, lp_map in zip(prompts, first_lines, lp_maps):
