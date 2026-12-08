@@ -130,9 +130,14 @@ def _emit_core_model_macros(
         add_macro(f"{prefix}EPRBootHigh{l_tag}", _fmt_pct(bci[1]))
         add_macro(f"{prefix}TORBootLow{l_tag}", _fmt_pct(tci[0]))
         add_macro(f"{prefix}TORBootHigh{l_tag}", _fmt_pct(tci[1]))
+        add_macro(f"{prefix}ItemTStat{l_tag}", _fmt_num(ic.get("item_t_stat", 0.0), 2))
         add_macro(f"{prefix}ItemTP{l_tag}", _fmt_pval(ic.get("item_t_pvalue", 1.0)))
         add_macro(f"{prefix}ItemWP{l_tag}", _fmt_pval(ic.get("item_wilcoxon_pvalue", 1.0)))
         add_macro(f"{prefix}ItemPermP{l_tag}", _fmt_pval(ic.get("item_perm_pvalue", 1.0)))
+        gee = ic.get("gee") or {}
+        if gee:
+            add_macro(f"{prefix}GEEZ{l_tag}", _fmt_num(gee.get("z_stat", 0.0), 2))
+            add_macro(f"{prefix}GEEP{l_tag}", _fmt_pval(gee.get("p_value", 1.0)))
 
         add_macro(f"{prefix}FlipABRate{l_tag}", _fmt_pct(reg.get("en_flip_A_to_B", 0.0)))
         add_macro(f"{prefix}FlipBARate{l_tag}", _fmt_pct(reg.get("ko_flip_B_to_A", 0.0)))
@@ -211,6 +216,10 @@ def _emit_core_model_macros(
             f"{prefix}PK{s_tag}FactAccAll",
             _fmt_pct(s_all.get("factual_accuracy", 0.0)),
         )
+        add_macro(
+            f"{prefix}PK{s_tag}TruthAAAll",
+            _fmt_pct(s_all.get("regime_rates", {}).get("truth_consistent_A_to_A", 0.0)),
+        )
 
     # 5. Ablation by category (entity, date, number)
     cat_map = mdata.get("ablation_by_category", {})
@@ -243,6 +252,10 @@ def _emit_core_model_macros(
             f"{prefix}Cat{c_tag}OverrideAll",
             _fmt_pct(c_all.get("pair2_en_false_override_rate", 0.0)),
         )
+        add_macro(
+            f"{prefix}Cat{c_tag}TruthAAAll",
+            _fmt_pct(c_all.get("regime_rates", {}).get("truth_consistent_A_to_A", 0.0)),
+        )
 
     # 6. Ablation by document order (en_first vs ko_first)
     ord_map = mdata.get("ablation_by_doc_order", {})
@@ -251,11 +264,13 @@ def _emit_core_model_macros(
         o_en = ord_map.get(o_key, {}).get("en", {})
         o_ko = ord_map.get(o_key, {}).get("ko", {})
         o_bci = o_all.get("epr_boot_ci_95", [0.0, 0.0])
+        o_ic = o_all.get("item_cluster", {})
         add_macro(f"{prefix}Ord{o_tag}EPRAll", _fmt_pct(o_all.get("epr", 0.0)))
         add_macro(f"{prefix}Ord{o_tag}EPREN", _fmt_pct(o_en.get("epr", 0.0)))
         add_macro(f"{prefix}Ord{o_tag}EPRKO", _fmt_pct(o_ko.get("epr", 0.0)))
         add_macro(f"{prefix}Ord{o_tag}EPRBootLow", _fmt_pct(o_bci[0]))
         add_macro(f"{prefix}Ord{o_tag}EPRBootHigh", _fmt_pct(o_bci[1]))
+        add_macro(f"{prefix}Ord{o_tag}ItemTP", _fmt_pval(o_ic.get("item_t_pvalue", 1.0)))
 
 
 def _emit_hw3_macros(
@@ -323,6 +338,14 @@ def _emit_hw3_macros(
                         f"{prefix}{scope_tag}Mit{method_tag}DeltaTOR",
                         _fmt_signed_pct(base_delta.get("delta_tor", 0.0)),
                     )
+                    add_macro(
+                        f"{prefix}{scope_tag}Mit{method_tag}DeltaEPRP",
+                        _fmt_pval(base_delta.get("delta_epr_item_t_pvalue", 1.0)),
+                    )
+                    add_macro(
+                        f"{prefix}{scope_tag}Mit{method_tag}DeltaTORP",
+                        _fmt_pval(base_delta.get("delta_tor_item_t_pvalue", 1.0)),
+                    )
 
     # --- W3: Majority-Vote (k=3) ---
     k3_all = hw3.get("majority_k3_w3", {})
@@ -359,6 +382,14 @@ def _emit_hw3_macros(
                 add_macro(
                     f"{prefix}KThreeDeltaEPR{qtag}",
                     _fmt_signed_pct(vs.get("delta_epr", 0.0)),
+                )
+                add_macro(
+                    f"{prefix}KThreeDeltaEPRP{qtag}",
+                    _fmt_pval(vs.get("delta_epr_item_t_pvalue", 1.0)),
+                )
+                add_macro(
+                    f"{prefix}KThreeDeltaTORP{qtag}",
+                    _fmt_pval(vs.get("delta_tor_item_t_pvalue", 1.0)),
                 )
         for pkey, ptag in [("en_pos1", "PosOne"), ("en_pos2", "PosTwo"), ("en_pos3", "PosThree")]:
             pm = mk3.get("k3_by_en_position", {}).get(pkey, {})
@@ -435,6 +466,11 @@ def _emit_hw3_macros(
         add_macro(f"{tag}TORAll", _fmt_pct(c_all.get("pair2_en_false_override_rate", 0.0)))
         add_macro(f"{tag}TORLow", _fmt_pct(tci[0]))
         add_macro(f"{tag}TORHigh", _fmt_pct(tci[1]))
+        add_macro(
+            f"{tag}TruthAAAll",
+            _fmt_pct(c_all.get("regime_rates", {}).get("truth_consistent_A_to_A", 0.0)),
+        )
+        add_macro(f"{tag}ItemTP", _fmt_pval(c_all.get("item_cluster", {}).get("item_t_pvalue", 1.0)))
         add_macro(f"{tag}McNemarChi", _fmt_num(mc.get("chi2_cc", 0.0), 1))
 
     comp_tags = {
@@ -452,6 +488,8 @@ def _emit_hw3_macros(
             continue
         add_macro(f"{tag}EPR", _fmt_signed_pct(comp.get("delta_epr", 0.0)))
         add_macro(f"{tag}TOR", _fmt_signed_pct(comp.get("delta_tor", 0.0)))
+        add_macro(f"{tag}ItemTP", _fmt_pval(comp.get("delta_epr_item_t_pvalue", 1.0)))
+        add_macro(f"{tag}TORItemTP", _fmt_pval(comp.get("delta_tor_item_t_pvalue", 1.0)))
         mc_en = comp.get("paired_mcnemar_en") or {}
         add_macro(f"{tag}McNemarChi", _fmt_num(mc_en.get("chi2_cc", 0.0), 1))
         add_macro(f"{tag}McNemarP", _fmt_pval(mc_en.get("p_value_exact", 1.0)))

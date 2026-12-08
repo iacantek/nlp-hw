@@ -1,6 +1,11 @@
 # Language Bias in Conflicting Multilingual RAG Evidence
 
-This repository contains the benchmark dataset, evaluation pipeline, statistical analysis suite, Google Colab notebook, and ACL LaTeX manuscript for **"Language Bias in Conflicting Multilingual RAG Evidence"**.
+This repository contains the benchmark dataset, item-level factual audit, evaluation pipeline, statistical analysis suite, Google Colab notebook, run logs, and ACL LaTeX manuscript for **"Language Bias in Conflicting Multilingual RAG Evidence"** (CSE4057 Final Paper).
+
+## Licenses
+
+- **Source Code (`src/`, tests, scripts):** Licensed under the **MIT License** ([`LICENSE`](LICENSE)).
+- **Benchmark Dataset & Audit Metadata (`src/data/mkqa_conflict_150.json`, `src/data/mkqa_conflict_150_audit.json`):** Derived from the Apple Multilingual Knowledge Questions and Answers (MKQA) dataset (Longpre et al., 2021; distributed under CC BY-SA 3.0). In compliance with its ShareAlike terms, `MKQA-Conflict-150` and its audit metadata are released under **Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)** ([`src/data/LICENSE`](src/data/LICENSE)).
 
 ## Repository Structure
 
@@ -8,51 +13,73 @@ This repository contains the benchmark dataset, evaluation pipeline, statistical
 nlp-hw/
 ├── src/
 │   ├── __init__.py
-│   ├── korean_utils.py          # Korean particle resolution (은/는, 이/가, 을/를, 이라고/라고) & script detection
-│   ├── build_dataset.py         # Deterministic builder for the 150-item MKQA conflict dataset
-│   ├── dataset.py               # Dataset loader and integrity validator
-│   ├── prompts.py               # Prompt combinatorics (Closed-Book, Cross-Lingual Conflict, Monolingual Baseline)
-│   ├── models.py                # Hugging Face T4 GPU inference engine (4-bit NF4 / FP16) & simulation backend
-│   ├── scoring.py               # Dual response scoring (exact entity extraction + concept log-probabilities)
-│   ├── stats.py                 # EPR, McNemar's test, binomial test, Wilson 95% CIs, Wilcoxon test, ablations
-│   ├── run_experiment.py        # Main CLI experiment runner with JSONL checkpointing & resume support
-│   ├── export_tex.py            # Automated exporter from experiment_results.json to LaTeX macros
-│   ├── colab_runner.ipynb       # Ready-to-run Google Colab T4 GPU notebook
+│   ├── korean_utils.py            # Korean particle resolution (은/는, 이/가, 을/를, 과/와, 으로/로, 이라고/라고) & script checks
+│   ├── build_dataset.py           # Deterministic builder for MKQA-Conflict-150
+│   ├── audit.py                   # Complete 150-item audit (Clean-83, stratified Clean-50/30, 50 paraphrased KO templates)
+│   ├── dataset.py                 # Dataset loader and integrity validator
+│   ├── prompts.py                 # Prompt builders: base, verification prompting (W2), k=3 majority (W3), Latin-in-KO control
+│   ├── models.py                  # Hugging Face T4 GPU engine (4-bit NF4 / FP16, shared-KV prefix scoring, VRAM cleanup)
+│   ├── scoring.py                 # Dual response scoring (exact extraction + concept-marginalized log-probabilities)
+│   ├── stats.py                   # Item-cluster bootstrap (B=10,000), item t/Wilcoxon/perm, GEE logistic, McNemar, paired deltas
+│   ├── run_experiment.py          # Core 4,200-run evaluation runner with JSONL checkpointing & resume
+│   ├── run_hw3_extensions.py      # Unified 6,240-run HW3 extension runner (W1 precision/scale, W2 mitigations, W3 k=3, script control)
+│   ├── export_tex.py              # Automated exporter from results JSONs to LaTeX macros (00_results_macros.tex)
+│   ├── colab_runner.ipynb         # End-to-end Google Colab T4 GPU notebook (82.1 min total wall-clock)
 │   ├── data/
-│   │   └── mkqa_conflict_150.json  # Curated 150-item aligned EN-KO conflict benchmark from Apple MKQA
+│   │   ├── LICENSE                # CC BY-SA 3.0 dataset license & MKQA attribution
+│   │   ├── mkqa_conflict_150.json # 150-item EN-KO conflict benchmark (50 Entity, 50 Date, 50 Number)
+│   │   └── mkqa_conflict_150_audit.json # Item-by-item factual audit (83 clean, 8 mislabeled, 16 time-dependent, 43 ambiguous)
 │   └── tests/
-│       └── test_pipeline.py     # Unit, property, and stress test suite (1,800+ extraction & statistical checks)
+│       └── test_pipeline.py       # 22 unit, property, KV-cache, and end-to-end test suites (1,800+ assertions)
+├── results/
+│   ├── runs_*.jsonl               # Full 4,200 base GPU runs (Qwen2.5-7B & Llama-3.1-8B)
+│   ├── experiment_results.json    # Aggregated All-150 & Clean-83 statistics
+│   ├── hw3_results.json           # Aggregated W1, W2, W3, and Latin-in-KO statistics
+│   └── hw3/                       # Full 6,240 HW3 extension JSONLs, timing logs, and Colab environment snapshot
 ├── docs/
 │   └── tex/
-│       ├── acl_latex.tex        # Main ACL LaTeX manuscript
-│       ├── custom.bib           # Verified BibTeX bibliography
-│       └── tex/                 # Modular section files and auto-generated results macros
-├── requirements.txt             # Python package dependencies
-└── pytest.ini                   # Pytest configuration
+│       ├── acl_latex.tex          # Camera-ready ACL LaTeX manuscript (8 pages main text, 13 pages total)
+│       ├── custom.bib             # Verified BibTeX bibliography
+│       └── tex/                   # Modular section files and auto-generated 00_results_macros.tex
+├── requirements.txt               # Exact pinned package versions verified on Google Colab T4
+├── pytest.ini                     # Pytest configuration
+└── LICENSE                        # MIT code license
 ```
 
-## Environment Specification
+## Environment & Models Evaluated
 
-- **Hardware Environment (Full LLM Inference):** Google Colab (free tier) with a single NVIDIA T4 GPU (16 GB VRAM).
-- **Software Environment:**
-  - Python `3.10+`
-  - PyTorch (`torch >= 2.1.0`)
-  - Hugging Face (`transformers >= 4.44.0`, `accelerate >= 0.33.0`, `bitsandbytes >= 0.43.0`)
-  - Scientific computing & testing (`scipy >= 1.11.0`, `numpy >= 1.24.0, < 2.5.0`, `pytest >= 8.0.0`)
-- **Models Evaluated:**
-  - `Qwen/Qwen2.5-7B-Instruct`
-  - `meta-llama/Llama-3.1-8B-Instruct` (automatically falls back to the open-weights mirror `unsloth/Meta-Llama-3.1-8B-Instruct` if `HF_TOKEN` is not set)
-- **Random Seed:** All dataset sampling, qualitative example selection, and evaluation runs use the fixed deterministic seed `--seed 42`.
+- **Hardware (Full GPU Execution):** Google Colab Free Tier — single NVIDIA Tesla T4 GPU (14.56 GB usable VRAM, CUDA 13.0).
+- **Exact Pinned Environment (Python `3.13.16`; see [`results/hw3/env_versions.json`](results/hw3/env_versions.json) and [`results/hw3/colab_pip_freeze.txt`](results/hw3/colab_pip_freeze.txt)):**
+  - `torch==2.14.1` (`2.14.1+cu130` on Colab CUDA 13.0)
+  - `transformers==5.24.1`, `accelerate==1.16.0`, `bitsandbytes==0.50.2`
+  - `scipy==1.16.3`, `numpy==2.4.6`, `statsmodels==0.15.0`, `pytest==9.2.0`
+- **Exact Checkpoints Evaluated (10,440 GPU runs total; `--seed 42`):**
+  - `Qwen/Qwen2.5-7B-Instruct` (4-bit NF4 + FP16 diagnostic)
+  - `Qwen/Qwen2.5-3B-Instruct` (4-bit NF4 + FP16 diagnostic)
+  - `Qwen/Qwen2.5-14B-Instruct` (4-bit NF4 scale ablation)
+  - `unsloth/Meta-Llama-3.1-8B-Instruct` (open-weight mirror of `meta-llama/Llama-3.1-8B-Instruct`; 4-bit NF4 + FP16 diagnostic)
+  - `unsloth/Llama-3.2-3B-Instruct` (open-weight mirror of `meta-llama/Llama-3.2-3B-Instruct`; 4-bit NF4 + FP16 diagnostic)
 
-## Running on Google Colab (T4 GPU)
+## Reproducing All Results and Paper Tables
 
-All experimental results and main/ablation tables reported in the paper (**Table 2**: main results and baselines; **Table 3**: prior-knowledge ablation; **Table 4**: answer-category ablation; **Table 5**: passage-order ablation; and **Table 6**: qualitative examples sampled with `--seed 42`) are reproduced end-to-end by running [`src/colab_runner.ipynb`](src/colab_runner.ipynb):
+### 1. Local Verification & Instant Macro Regeneration (CPU, ~20s)
+All JSONL inference logs from Google Colab T4 are included under `results/` and `results/hw3/`. To verify all unit tests and deterministically recompute every paper table and LaTeX macro without a GPU:
 
-1. **Open the Notebook:** Go to [Google Colab](https://colab.research.google.com/), select **File → Open notebook → GitHub**, enter `https://github.com/iacantek/nlp-hw`, and open `src/colab_runner.ipynb` (or upload `src/colab_runner.ipynb` directly).
-2. **Select the T4 GPU Runtime:** Click **Runtime → Change runtime type**, set **Hardware accelerator** to **T4 GPU**, and click **Save**.
-3. **Optional `HF_TOKEN` Setup:** To use the gated `meta-llama/Llama-3.1-8B-Instruct` repository, add `HF_TOKEN` under Colab **Secrets** (key icon in the left sidebar) and enable notebook access. If omitted, the runner automatically uses the open mirror `unsloth/Meta-Llama-3.1-8B-Instruct`.
-4. **Execute All Cells:** Click **Runtime → Run all**. The notebook clones the repository into `nlp-hw/`, installs dependencies via `nlp-hw/requirements.txt`, runs the test suite (`pytest nlp-hw/src/tests/test_pipeline.py -v`), executes the full GPU evaluation for both models with deterministic seed `--seed 42`:
-   ```bash
-   python3 nlp-hw/src/run_experiment.py --backend hf --models qwen llama --quantization 4bit --batch-size 16 --max-new-tokens 12 --seed 42 --output-dir nlp-hw/results --resume --export-latex
-   ```
-   and packages all run logs (`nlp-hw/results/runs_*.jsonl`), aggregated statistics for every paper table (`nlp-hw/results/experiment_results.json`), and auto-generated LaTeX macros (`nlp-hw/docs/tex/tex/00_results_macros.tex`) into `results_bundle.zip`.
+```bash
+pip install -r requirements.txt
+python3 -m pytest src/tests/test_pipeline.py -v
+python3 src/run_hw3_extensions.py --analyze-only --output-dir results --export-latex
+```
+
+This refreshes `results/experiment_results.json`, `results/hw3_results.json`, and `docs/tex/tex/00_results_macros.tex`.
+
+### 2. Full End-to-End GPU Reproduction on Google Colab (T4, 82.1 min)
+1. Open [`src/colab_runner.ipynb`](src/colab_runner.ipynb) in [Google Colab](https://colab.research.google.com/) and select **Runtime → Change runtime type → T4 GPU**.
+2. *(Optional)* Add `HF_TOKEN` under Colab **Secrets** to pull gated `meta-llama/*` repositories directly; if omitted, the runner automatically uses the verified open-weight `unsloth/*` mirrors.
+3. Click **Runtime → Run all**. The notebook installs pinned dependencies, runs all 22 pytest suites, executes the full 6,240-run HW3 extension suites with subprocess VRAM isolation and verified shared-KV-cache prefix scoring (`kv=enabled` across all 9 model–precision configs; `82.1 min` total wall-clock), recomputes all statistics and LaTeX macros, and exports `hw3_results_bundle.zip`.
+
+### 3. Compiling the ACL LaTeX Manuscript
+```bash
+cd docs/tex
+pdflatex acl_latex.tex && bibtex acl_latex && pdflatex acl_latex.tex && pdflatex acl_latex.tex
+```
