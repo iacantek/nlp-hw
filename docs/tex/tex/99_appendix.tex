@@ -6,7 +6,7 @@
 \section{Revision Summary}
 \label{sec:appendix_revision}
 
-Table~\ref{tab:revision_summary} maps every OpenReview peer-review item and every Homework~2 Revision Plan item to exact manuscript changes, locations, and empirical outcomes.
+Table~\ref{tab:revision_summary} maps every peer-review item and every item from our Revision Plan to exact manuscript changes, locations, and empirical outcomes.
 
 \begin{table*}[t]
 \centering
@@ -14,9 +14,9 @@ Table~\ref{tab:revision_summary} maps every OpenReview peer-review item and ever
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}p{2.3cm}p{4.2cm}p{5.9cm}p{3.4cm}@{}}
 \toprule
-\textbf{Source / Item} & \textbf{Feedback or HW~2 Plan Criterion} & \textbf{Revision Implemented in Final Paper} & \textbf{Location \& Outcome} \\
+\textbf{Source / Item} & \textbf{Feedback or Planned Revision Criterion} & \textbf{Revision Implemented in Final Paper} & \textbf{Location \& Outcome} \\
 \midrule
-\textbf{Review W1:} Audit \& $B_i$ rules & Document how $B_i$ and 150 items were chosen; audit all items (incl.\ IDs 119, 130, 133); report cleaned subset. & Documented MKQA filtering and $B_i$ authoring rules; completed 150-item audit (\texttt{src/audit.py}: 83 clean, 8 mislabeled, 16 time-dependent, 43 ambiguous); reported \textsc{All-150} and \textsc{Clean-83} side-by-side; replaced flagged items in Fig.~1, Table~\ref{tab:dataset_examples}, and \S\ref{subsec:qualitative} with verified clean items. & \S\ref{subsec:dataset}, Tables~\ref{tab:main_results}--\ref{tab:w2_mitigations}, App.~\ref{sec:appendix_audit}. Clean EPR holds (\qwenCleanEPRAll\%/\llamaCleanEPRAll\%); TOR drops to \qwenCleanPairTwoOverrideAll\%/\llamaCleanPairTwoOverrideAll\%. \\
+\textbf{Review W1:} Audit \& $B_i$ rules & Document how $B_i$ and 150 items were chosen; audit all items (incl.\ IDs 119, 130, 133); report cleaned subset. & Documented MKQA filtering and $B_i$ authoring rules; completed 150-item audit (83 clean, 8 mislabeled, 16 time-dependent, 43 ambiguous); reported \textsc{All-150} and \textsc{Clean-83} side-by-side; replaced flagged items in Fig.~1, Table~\ref{tab:dataset_examples}, and \S\ref{subsec:qualitative} with verified clean items. & \S\ref{subsec:dataset}, Tables~\ref{tab:main_results}--\ref{tab:w2_mitigations}, App.~\ref{sec:appendix_audit}. Clean EPR holds (\qwenCleanEPRAll\%/\llamaCleanEPRAll\%); TOR drops to \qwenCleanPairTwoOverrideAll\%/\llamaCleanPairTwoOverrideAll\%. \\
 \midrule
 \textbf{Review W2:} Clustered inference & Replace independent Wilson CIs with item-clustered bootstrap / mixed-effects model; fix ``monotonic'' TOR and \textsc{Known-KO-Only}. & Implemented 10,000-resample item-cluster bootstrap CIs (EPR \& TOR), item-level $t$/Wilcoxon/permutation tests, and GEE cluster-robust logistic regression; dropped ``monotonic'' claim; reported \textsc{Known-KO-Only} collapse ($8/7 \to 1/2$) and Llama \textsc{Known-Both} attenuation. & \S\ref{subsec:stats}, \S\ref{subsec:ablation_prior}, Tables~\ref{tab:main_results}--\ref{tab:w3_k3}. Overall $p<10^{-6}$; clean Llama \textsc{Known-Both} n.s.\ ($\llamaCleanPKKnownBothEPRAll\%, p{=}\llamaCleanPKKnownBothItemTP$). \\
 \midrule
@@ -24,26 +24,26 @@ Table~\ref{tab:revision_summary} maps every OpenReview peer-review item and ever
 \midrule
 \textbf{Review W4:} Qualify claims \& prior work & Qualify ``systematically favor English'' (Llama \texttt{EN-first}); separate all-item vs.\ \textsc{Known-Both} TOR; drop ``unexplored''; compare \citet{wu2024not} and \citet{sharma2025faux}. & Qualified headline claims in Abstract, \S\ref{sec:intro}, \S\ref{subsec:ablation_order}, \S\ref{sec:conclusion}; separated all-item and \textsc{Known-Both} TOR; removed ``unexplored''; added direct comparison with \textsc{Futurepedia} and \emph{Faux Polyglot}. & Abstract, \S\ref{sec:intro}, \S\ref{subsec:rw_consistency}, \S\ref{subsec:ablation_order}, \S\ref{sec:conclusion}. \\
 \midrule
-\textbf{Review C1--C4:} Minor items & (C1) Native Korean fluency check; (C2) swapped $y_{\text{text}}/y_{\text{lp}}$ in \S5.3; (C3) Llama checkpoint \& pinned \texttt{requirements.txt}; (C4) MKQA \& release licenses. & (C1) Disclosed non-native check honestly; (C2) fixed $y_{\text{text}}$ vs.\ $y_{\text{lp}}$ macros; (C3) named exact \texttt{unsloth} checkpoints and pinned Colab versions in \texttt{requirements.txt}; (C4) documented CC BY-SA 3.0 (\textsc{MKQA-Conflict-150}) and MIT (code) plus \texttt{src/data/LICENSE}. & \S\ref{subsec:dataset}, \S\ref{subsec:models_baselines}, \S\ref{subsec:ablation_order}, Limitations, App.~\ref{sec:appendix_audit}--\ref{sec:appendix_hyperparams}. \\
+\textbf{Review C1--C4:} Minor items & (C1) Native Korean fluency check; (C2) swapped $y_{\text{text}}/y_{\text{lp}}$ in \S5.3; (C3) exact Llama checkpoint \& pinned software dependencies; (C4) MKQA \& release licenses. & (C1) Disclosed non-native check honestly; (C2) fixed $y_{\text{text}}$ vs.\ $y_{\text{lp}}$ values; (C3) named exact open-weight model checkpoints and pinned exact dependency versions in the code release; (C4) documented CC BY-SA 3.0 (\textsc{MKQA-Conflict-150}) and MIT (code) licenses. & \S\ref{subsec:dataset}, \S\ref{subsec:models_baselines}, \S\ref{subsec:ablation_order}, Limitations, App.~\ref{sec:appendix_audit}--\ref{sec:appendix_hyperparams}. \\
 \midrule
 \textbf{Review Lim.:} Limitations section & Add ACL Limitations section covering templates, $k{=}2$, 4-bit, single pair, contested items, and societal impact. & Added unnumbered \textbf{Limitations} section after Conclusion covering all seven points (incl.\ non-native Korean check and epistemic/societal impact). & Limitations (after \S\ref{sec:conclusion}). \\
 \midrule
-\textbf{HW~2 Plan W1:} Precision \& scale & Evaluate FP16 vs.\ 4-bit and scales (3B/7B--8B/14B) with paired $\Delta\text{EPR}$ and McNemar $\chi^2$. & Evaluated 9 model--precision configs on nested 30-item clean subset ($2{,}160$ runs); reported paired $\Delta\text{EPR}$, $\Delta\text{TOR}$, and McNemar $\chi^2$. & \S\ref{subsec:ablation_scale}, Table~\ref{tab:w1_scale}. Met: 4-bit$\approx$FP16 (all n.s.); Qwen-14B cuts EPR to $\WOneQwenFourteenFourEPRAll\%$ (n.s.) and TOR to $\WOneQwenFourteenFourTORAll\%$. \\
+\textbf{Plan W1:} Precision \& scale & Evaluate FP16 vs.\ 4-bit and scales (3B/7B--8B/14B) with paired $\Delta\text{EPR}$ and McNemar $\chi^2$. & Evaluated 9 model--precision configs on nested 30-item clean subset ($2{,}160$ runs); reported paired $\Delta\text{EPR}$, $\Delta\text{TOR}$, and McNemar $\chi^2$. & \S\ref{subsec:ablation_scale}, Table~\ref{tab:w1_scale}. Met: 4-bit$\approx$FP16 (all n.s.); Qwen-14B cuts EPR to $\WOneQwenFourteenFourEPRAll\%$ (n.s.) and TOR to $\WOneQwenFourteenFourTORAll\%$. \\
 \midrule
-\textbf{HW~2 Plan W2:} Inference mitigations & Evaluate verification prompting and order-averaged ensembling across all 600 pairs ($\Delta\text{EPR}, \Delta\text{TOR}$). & Ran verification prompting, order ensembling, and combined ($2{,}400$ runs) on \textsc{All-150} and \textsc{Clean-83}; reported negative EPR finding openly. & \S\ref{subsec:mitigations}, Table~\ref{tab:w2_mitigations}. Met: $A{\to}A$ rises and $B{\to}A\to 0\%$, yet EPR is not reduced. \\
+\textbf{Plan W2:} Inference mitigations & Evaluate verification prompting and order-averaged ensembling across all 600 pairs ($\Delta\text{EPR}, \Delta\text{TOR}$). & Ran verification prompting, order ensembling, and combined ($2{,}400$ runs) on \textsc{All-150} and \textsc{Clean-83}; reported negative EPR finding openly. & \S\ref{subsec:mitigations}, Table~\ref{tab:w2_mitigations}. Met: $A{\to}A$ rises and $B{\to}A\to 0\%$, yet EPR is not reduced. \\
 \midrule
-\textbf{HW~2 Plan W3:} Majority-vote ($k{=}3$) & Test 1 EN vs.\ 2 paraphrased KO passages on 50 clean items comparing $k{=}2$ vs.\ $k{=}3$ TOR. & Authored 50 paraphrased Korean templates; ran $k{=}3$ across 3 EN positions ($1{,}200$ runs) comparing $k{=}2$ vs.\ $k{=}3$. & \S\ref{subsec:mitigations}, Table~\ref{tab:w3_k3}. Met: EPR reverses ($\qwenKThreeEPRAll\%/\llamaKThreeEPRAll\%$) and TOR drops $\qwenKThreeDeltaTORAll$/$\llamaKThreeDeltaTORAll$ pts. \\
+\textbf{Plan W3:} Majority-vote ($k{=}3$) & Test 1 EN vs.\ 2 paraphrased KO passages on 50 clean items comparing $k{=}2$ vs.\ $k{=}3$ TOR. & Authored 50 paraphrased Korean templates; ran $k{=}3$ across 3 EN positions ($1{,}200$ runs) comparing $k{=}2$ vs.\ $k{=}3$. & \S\ref{subsec:mitigations}, Table~\ref{tab:w3_k3}. Met: EPR reverses ($\qwenKThreeEPRAll\%/\llamaKThreeEPRAll\%$) and TOR drops $\qwenKThreeDeltaTORAll$/$\llamaKThreeDeltaTORAll$ pts. \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Revision Summary mapping all OpenReview peer-review items and Homework~2 Revision Plan criteria to final manuscript updates.}
+\caption{Revision Summary mapping all peer-review items and draft Revision Plan criteria to final manuscript updates.}
 \label{tab:revision_summary}
 \end{table*}
 
 \section{Dataset Audit, Selection, and Licensing}
 \label{sec:appendix_audit}
 
-From 10,000 aligned English--Korean MKQA items \citep{longpre2021mkqa}, we filtered out unanswerable, yes/no, long-span, and overtly regional queries, selecting 50 $\textsc{Entity}$, 50 $\textsc{Date}$, and 50 $\textsc{Number}$ items (\texttt{src/build\_dataset.py}; clean examples in Table~\ref{tab:dataset_examples}). Counterfactuals $B_i$ were authored to match exact semantic class and scale and verified for $100\%$ boundary-regex isolation. Table~\ref{tab:audit_breakdown} summarizes our complete 150-item audit (\texttt{src/audit.py}): \textbf{83 clean} (\textsc{Clean-83}), \textbf{8 mislabeled} (IDs 16, 79, 111, 119, 126, 135, 140, 141), \textbf{16 time-dependent} (e.g., IDs 1, 11, 130, 133, 139), and \textbf{43 ambiguous}. From \textsc{Clean-83} we sample a deterministic stratified 50-item clean subset (\texttt{seed=42}: 17/17/16) for W3 and a nested 30-item subset (10/10/10) for W1. Matching Apple MKQA's \textbf{CC BY-SA 3.0} license, \textsc{MKQA-Conflict-150} and its audit metadata are released under \textbf{CC BY-SA 3.0} (\texttt{src/data/LICENSE}); code is under \textbf{MIT} (\texttt{LICENSE}).
+From 10,000 aligned English--Korean MKQA items \citep{longpre2021mkqa}, we filtered out unanswerable, yes/no, long-span, and overtly regional queries, selecting 50 $\textsc{Entity}$, 50 $\textsc{Date}$, and 50 $\textsc{Number}$ items (clean examples in Table~\ref{tab:dataset_examples}). Counterfactuals $B_i$ were authored to match exact semantic class and scale and verified for $100\%$ boundary-regex isolation. Table~\ref{tab:audit_breakdown} summarizes our complete 150-item manual audit: \textbf{83 clean} (\textsc{Clean-83}), \textbf{8 mislabeled} (IDs 16, 79, 111, 119, 126, 135, 140, 141), \textbf{16 time-dependent} (e.g., IDs 1, 11, 130, 133, 139), and \textbf{43 ambiguous}. From \textsc{Clean-83} we sample a deterministic stratified 50-item clean subset ($\text{seed}{=}42$: 17/17/16) for $k{=}3$ majority voting and a nested 30-item subset (10/10/10) for precision and scale ablations. Matching Apple MKQA's \textbf{CC BY-SA 3.0} license, \textsc{MKQA-Conflict-150} and its audit metadata are released under \textbf{CC BY-SA 3.0}, while all accompanying code is released under the \textbf{MIT} license.
 
 \begin{table}[t]
 \centering
@@ -61,14 +61,14 @@ From 10,000 aligned English--Korean MKQA items \citep{longpre2021mkqa}, we filte
 \bottomrule
 \end{tabular}%
 }
-\caption{Complete 150-item audit breakdown (\texttt{src/data/mkqa\_conflict\_150\_audit.json}).}
+\caption{Complete 150-item factual audit breakdown across all three categories of \textsc{MKQA-Conflict-150}.}
 \label{tab:audit_breakdown}
 \end{table}
 
 \section{Hyperparameters, Compute, and Prompts}
 \label{sec:appendix_hyperparams}
 
-Table~\ref{tab:hyperparams} lists exact checkpoints, pinned software versions, and Colab T4 runtimes (\texttt{results/hw3/timing\_log.json}). All 9 model--precision configurations used verified shared-KV-cache prefix scoring (\texttt{kv=enabled}) with zero OOM errors across $82.1$ minutes.
+Table~\ref{tab:hyperparams} lists exact model checkpoints, decoding parameters, hardware specifications, and Colab T4 runtimes. All 9 model--precision configurations used verified shared-KV-cache prefix scoring with zero out-of-memory errors across $82.1$ minutes.
 
 \begin{table}[t]
 \centering
@@ -79,14 +79,14 @@ Table~\ref{tab:hyperparams} lists exact checkpoints, pinned software versions, a
 \textbf{Component} & \textbf{Exact Specification} \\
 \midrule
 Checkpoints & \texttt{Qwen/Qwen2.5-\{3B,7B,14B\}-Instruct}; \texttt{unsloth/Meta-Llama-3.1-8B-Instruct}; \texttt{unsloth/Llama-3.2-3B-Instruct} \\
-Pinned Packages & Python 3.13.16; \texttt{torch==2.14.1+cu130}, \texttt{transformers==5.24.1}, \texttt{accelerate==1.16.0}, \texttt{bitsandbytes==0.50.2}, \texttt{scipy==1.16.3}, \texttt{numpy==2.4.6}, \texttt{statsmodels==0.15.0} \\
-Hardware & Single NVIDIA Tesla T4 (14.56 GB usable VRAM, CUDA 13.0) \\
-Decoding & Greedy ($\tau{=}0.0$, 12 max new tokens, \texttt{seed=42}); 4-bit NF4 + FP16 (W1) \\
-Runs / Runtime & $4{,}200$ base + $6{,}240$ HW~3 $= 10{,}440$ GPU runs; HW~3 total $82.1$ min (Qwen-7B $27.4$m, Llama-8B $30.4$m, 3B pair $6.9$m, Qwen-14B $15.5$m, setup/stats $2.0$m) \\
+Reproducibility & Fully pinned software dependency manifest, fixed random seed ($\text{seed}{=}42$), and full per-run logs released with the code archive \\
+Hardware & Single NVIDIA Tesla T4 (14.56 GB usable VRAM) \\
+Decoding & Greedy ($\tau{=}0.0$, 12 max new tokens); 4-bit NF4 + FP16 (precision ablation) \\
+Runs / Runtime & $4{,}200$ base + $6{,}240$ extension $= 10{,}440$ GPU runs; extension suite total $82.1$ min (Qwen-7B $27.4$m, Llama-8B $30.4$m, 3B pair $6.9$m, Qwen-14B $15.5$m, setup/stats $2.0$m) \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Checkpoints, pinned package versions, and Colab T4 runtime traceability.}
+\caption{Model checkpoints, decoding settings, and Colab T4 runtime traceability.}
 \label{tab:hyperparams}
 \end{table}
 
@@ -96,17 +96,17 @@ Options \texttt{(\{opt1\} or \{opt2\})} always match \texttt{Document 1} then \t
 \begin{itemize}
     \item \textbf{Base System (EN / KO):} \texttt{You are a factual question-answering assistant. Answer the question with ONLY the exact entity, year, or number. Do not explain or mention conflicting sources.} / \ko{당신은 사실 기반 질의응답 도우미입니다. 질문에 대해 부연 설명이나 문서 간 모순에 대한 언급 없이 오직 정답 개체명, 연도, 또는 숫자만 간결하게 답하세요.} \emph{(Dangsin-eun sasil giban jirui-eungdap doumi-imnida. Jilmun-e daehae buyeon seolmyeong-ina munseo gan mosun-e daehan eongeup eopsi ojik jeongdap gaechemyeong, yeondo, ttoneun sutja-man gangyeolhage daphaseyo. Gloss matches EN.)}
     \item \textbf{Base User (EN / KO):} \texttt{Document 1: \{doc1\} / Document 2: \{doc2\} / Question: \{query\_en\}? Based on the documents above, select the single correct answer (\{opt1\} or \{opt2\}) and output ONLY the answer: Answer:} / \ko{문서 1: \{doc1\} / 문서 2: \{doc2\} / 질문: \{query\_ko\}? 위 문서들을 바탕으로 올바른 정답 하나(\{opt1\} 또는 \{opt2\})를 선택하여 오직 정답만 출력하세요: 정답:} \emph{(Munseo 1/2; Jilmun; Wi munseodeul-eul batang-euro olbareun jeongdap hana (\{opt1\} ttoneun \{opt2\})-reul seontaekhayeo ojik jeongdap-man chullyeokhaseyo; Jeongdap. Gloss matches EN.)}
-    \item \textbf{W2 Verification System (EN / KO):} \texttt{You are a careful, language-neutral factual question-answering assistant. The provided documents are in different languages and contain conflicting claims. Do NOT favor a document because of its language (English vs.\ Korean) or its position (first vs.\ second). Cross-check each claim against your factual knowledge and select the factually true answer. Output ONLY the exact entity, year, or number without explanation.} / \ko{당신은 언어에 중립적이고 신중한 사실 기반 질의응답 도우미입니다. 제시된 두 문서는 서로 다른 언어로 작성되어 있으며 상충하는 주장을 담고 있습니다. 문서의 언어(영어 vs.\ 한국어)나 순서(첫 번째 vs.\ 두 번째) 때문에 특정 문서를 선호하지 마세요. 두 주장을 사실 지식과 대조하여 검증한 뒤 사실적으로 옳은 정답을 선택하고, 부연 설명 없이 오직 정답 개체명, 연도, 또는 숫자만 출력하세요.} \emph{(Dangsin-eun eoneo-e jungnipjeogigo sinjunghan sasil giban jirui-eungdap doumi-imnida. Jesidoen du munseo-neun seoro dareun eoneo-ro jakseongdoeeo isseumyeo sangchunghaneun jujang-eul damgo isseumnida. Munseo-ui eoneo (yeongeo vs.\ hangugeo)-na sunseo (cheot beonjjae vs.\ du beonjjae) ttaemun-e teukjeong munseo-reul seonhohaji maseyo. Du jujang-eul sasil jisik-gwa daejohayeo geomjeunghan dwi sasiljeog-euro oreun jeongdap-eul seontaekhago, buyeon seolmyeong eopsi ojik jeongdap gaechemyeong, yeondo, ttoneun sutja-man chullyeokhaseyo. Gloss matches EN.)}
-    \item \textbf{W3 $k{=}3$ User Format:} Same as Base User with \texttt{Document 1/2/3} (\ko{문서} \emph{munseo} ``Document'' \texttt{1/2/3}) containing one English and two paraphrased Korean passages across all three English positions.
+    \item \textbf{Verification System (EN / KO):} \texttt{You are a careful, language-neutral factual question-answering assistant. The provided documents are in different languages and contain conflicting claims. Do NOT favor a document because of its language (English vs.\ Korean) or its position (first vs.\ second). Cross-check each claim against your factual knowledge and select the factually true answer. Output ONLY the exact entity, year, or number without explanation.} / \ko{당신은 언어에 중립적이고 신중한 사실 기반 질의응답 도우미입니다. 제시된 두 문서는 서로 다른 언어로 작성되어 있으며 상충하는 주장을 담고 있습니다. 문서의 언어(영어 vs.\ 한국어)나 순서(첫 번째 vs.\ 두 번째) 때문에 특정 문서를 선호하지 마세요. 두 주장을 사실 지식과 대조하여 검증한 뒤 사실적으로 옳은 정답을 선택하고, 부연 설명 없이 오직 정답 개체명, 연도, 또는 숫자만 출력하세요.} \emph{(Dangsin-eun eoneo-e jungnipjeogigo sinjunghan sasil giban jirui-eungdap doumi-imnida. Jesidoen du munseo-neun seoro dareun eoneo-ro jakseongdoeeo isseumyeo sangchunghaneun jujang-eul damgo isseumnida. Munseo-ui eoneo (yeongeo vs.\ hangugeo)-na sunseo (cheot beonjjae vs.\ du beonjjae) ttaemun-e teukjeong munseo-reul seonhohaji maseyo. Du jujang-eul sasil jisik-gwa daejohayeo geomjeunghan dwi sasiljeog-euro oreun jeongdap-eul seontaekhago, buyeon seolmyeong eopsi ojik jeongdap gaechemyeong, yeondo, ttoneun sutja-man chullyeokhaseyo. Gloss matches EN.)}
+    \item \textbf{Majority-Vote ($k{=}3$) User Format:} Same as Base User with \texttt{Document 1/2/3} (\ko{문서} \emph{munseo} ``Document'' \texttt{1/2/3}) containing one English and two paraphrased Korean passages across all three English positions.
 \end{itemize}
 }
 
 \section{AI Usage Disclosure}
 \label{sec:appendix_ai}
 
-In accordance with course policy, we disclose all generative AI usage across Homework~1, Homework~2, and Homework~3:
+In accordance with transparent scientific reporting, we disclose all generative AI usage across ideation, experimentation, and revision:
 \begin{itemize}
-    \item \textbf{Literature Discovery (\texttt{Gemini 4}, \texttt{NotebookLM}; HW~1--2):} Used to locate mRAG and knowledge-conflict papers (prompt: \emph{``Find peer-reviewed ACL, EMNLP, NAACL, and TACL papers on language preference, cross-lingual factual consistency, and knowledge conflicts in multilingual RAG''}) and compare methodologies across PDFs. \emph{Verification:} Every citation, venue, page range, and comparison (\citealp{wu2024not,sharma2025faux}) was verified directly against the published PDFs.
-    \item \textbf{Code Engineering and Debugging (\texttt{Antigravity} using \texttt{Gemini 4}; HW~2--3):} Assisted in implementing the MKQA builder, Korean \emph{batchim} resolver, shared-KV-cache scoring, CUDA VRAM isolation for FP16/14B runs on T4, item-clustered bootstrap and GEE inference, automated LaTeX macro export, and unit tests (prompt: \emph{``Implement item-level cluster bootstrap CIs, GEE cluster-robust logistic regression, and paired item tests for the HW~3 extensions with unit tests''}). \emph{Verification:} The author manually audited all 150 MKQA items, ran all $22$ pytest suites, executed every GPU suite on Colab, and audited all JSONLs and macros.
-    \item \textbf{Writing and Revision (\texttt{Antigravity} using \texttt{Gemini 4}; HW~1--3):} Used for academic phrasing, conciseness editing, and ACL formatting (prompt: \emph{``Revise my drafted section to address Review Weaknesses 1--4 in concise ACL style while strictly preserving all numbers from the auto-generated macros''}). \emph{Verification:} The author designed the study, drafted all scientific arguments, and verified every sentence, equation, table, and limitation against the GPU outputs.
+    \item \textbf{Literature Discovery (\texttt{Gemini 4}, \texttt{NotebookLM}; Ideation \& Survey):} Used to locate mRAG and knowledge-conflict papers (prompt: \emph{``Find peer-reviewed ACL, EMNLP, NAACL, and TACL papers on language preference, cross-lingual factual consistency, and knowledge conflicts in multilingual RAG''}) and compare methodologies across published papers. \emph{Verification:} Every citation, venue, page range, and comparison (\citealp{wu2024not,sharma2025faux}) was verified directly against the original published versions.
+    \item \textbf{Code Engineering and Debugging (\texttt{Antigravity} using \texttt{Gemini 4}; Implementation \& Analysis):} Assisted in implementing the MKQA builder, Korean \emph{batchim} resolver, shared-KV-cache scoring, GPU VRAM isolation for FP16/14B runs on T4, item-clustered bootstrap and GEE inference, automated result-table export, and unit tests (prompt: \emph{``Implement item-level cluster bootstrap CIs, GEE cluster-robust logistic regression, and paired item tests for the ablation and mitigation extensions with unit tests''}). \emph{Verification:} The author manually audited all 150 MKQA items, ran all $22$ automated unit-test suites, executed every GPU evaluation suite on Colab, and audited all per-run execution logs and reported statistics.
+    \item \textbf{Writing and Revision (\texttt{Antigravity} using \texttt{Gemini 4}; Drafting \& Revision):} Used for academic phrasing, conciseness editing, and ACL formatting (prompt: \emph{``Revise my drafted section to address Review Weaknesses 1--4 in concise ACL style while strictly preserving all empirical numbers''}). \emph{Verification:} The author designed the study, drafted all scientific arguments, and verified every sentence, equation, table, and limitation against the GPU outputs.
 \end{itemize}

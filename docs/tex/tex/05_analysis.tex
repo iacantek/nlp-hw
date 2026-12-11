@@ -99,7 +99,7 @@ Table~\ref{tab:ablation_order} documents a strong $D_2$ recency effect preceding
 \label{tab:ablation_order}
 \end{table}
 
-\subsection{Quantization Precision and Model Scale (W1)}
+\subsection{Quantization Precision and Model Scale}
 \label{subsec:ablation_scale}
 
 Table~\ref{tab:w1_scale} evaluates nine model--precision configurations on a nested 30-item stratified clean subset ($10$/category; $M{=}120$ pairs/config, $2{,}160$ runs). \textbf{4-bit $\approx$ FP16:} None of the four 4-bit vs.\ FP16 paired EPR deltas reaches significance (\texttt{Qwen-7B}: $\WOneDeltaQwenSevenFPEPR, p{=}\WOneDeltaQwenSevenFPItemTP, \chi^2{=}\WOneDeltaQwenSevenFPMcNemarChi$; \texttt{Llama-8B}: $\WOneDeltaLlamaEightFPEPR, p{=}\WOneDeltaLlamaEightFPItemTP, \chi^2{=}\WOneDeltaLlamaEightFPMcNemarChi$; \texttt{Qwen-3B}: $\WOneDeltaQwenThreeFPEPR, p{=}\WOneDeltaQwenThreeFPItemTP$; \texttt{Llama-3B}: $\WOneDeltaLlamaThreeFPEPR, p{=}\WOneDeltaLlamaThreeFPItemTP$, though FP16 lowers 3B TOR by $\WOneDeltaLlamaThreeFPTOR, p{=}\WOneDeltaLlamaThreeFPTORItemTP$), ruling out quantization artifacts. \textbf{Scale Strongly Suppresses Bias:} Scaling Qwen2.5 (4-bit) from 3B ($\WOneQwenThreeFourEPRAll\%$, TOR $\WOneQwenThreeFourTORAll\%$) and 7B ($\WOneQwenSevenFourEPRAll\%$, TOR $\WOneQwenSevenFourTORAll\%$) to \textbf{14B} cuts EPR by $\WOneDeltaQwenFourteenVsSevenEPR$ pts to a \textbf{non-significant $\WOneQwenFourteenFourEPRAll\%$} ($p{=}\WOneQwenFourteenFourItemTP$; KO $\WOneQwenFourteenFourEPRKO\%$; $\chi^2{=}\WOneDeltaQwenFourteenVsSevenMcNemarChi, p{=}\WOneDeltaQwenFourteenVsSevenMcNemarP$) and halves TOR by $\WOneDeltaQwenFourteenVsSevenTOR$ pts to $\WOneQwenFourteenFourTORAll\%$ ($p\WOneDeltaQwenFourteenVsSevenTORItemTP$) as $A{\to}A$ hits $\WOneQwenFourteenFourTruthAAAll\%$. Likewise, \texttt{Llama-3.2-3B} exceeds \texttt{Llama-3.1-8B} in both EPR ($\WOneDeltaLlamaThreeVsEightEPR, p{=}\WOneDeltaLlamaThreeVsEightItemTP, \chi^2{=}\WOneDeltaLlamaThreeVsEightMcNemarChi$) and TOR ($\WOneDeltaLlamaThreeVsEightTOR, p{=}\WOneDeltaLlamaThreeVsEightTORItemTP$).
@@ -125,14 +125,14 @@ Llama-3.1-8B & FP16  & \WOneLlamaEightFPEPRAll\ [\WOneLlamaEightFPEPRLow, \WOneL
 \bottomrule
 \end{tabular}%
 }
-\caption{Precision and scale ablation (W1; 30 clean items, $M{=}120$ pairs/config). $\Delta$EPR compares FP16 vs.\ 4-bit or $^\dagger$scale vs.\ 7B/8B 4-bit (paired item $t$-test).}
+\caption{Precision and scale ablation (30 clean items, $M{=}120$ pairs/config). $\Delta$EPR compares FP16 vs.\ 4-bit or $^\dagger$scale vs.\ 7B/8B 4-bit (paired item $t$-test).}
 \label{tab:w1_scale}
 \end{table}
 
-\subsection{Inference Mitigations (W2) and $k{=}3$ Majority (W3)}
+\subsection{Inference Mitigations and \texorpdfstring{$k{=}3$}{k=3} Majority Voting}
 \label{subsec:mitigations}
 
-\paragraph{Prompting and Order Ensembling Fail to Lower EPR (W2).}
+\paragraph{Prompting and Order Ensembling Fail to Lower EPR.}
 Table~\ref{tab:w2_mitigations} evaluates \emph{Language-Neutral Verification Prompting} (Appendix~\ref{sec:appendix_hyperparams}), \emph{Order-Averaged Concept-Logit Ensembling} across swapped orders, and their combination on all 600 pairs and \textsc{Clean-83}. Both raise truth consistency $A{\to}A$ (Qwen $\qwenMitBaseAA\% \to \qwenMitCombAA\%$ all, $\qwenCleanMitBaseAA\% \to \qwenCleanMitCombAA\%$ clean; Llama $\llamaMitBaseAA\% \to \llamaMitCombAA\%$ all, $\llamaCleanMitBaseAA\% \to \llamaCleanMitCombAA\%$ clean) and collapse Korean recency flips $B{\to}A$ (to $\qwenMitCombBA\%$ Qwen, $\llamaMitCombBA\%$ Llama). Yet \textbf{neither reduces EPR}: because baseline $B{\to}A$ flips occur predominantly under \texttt{EN-first} when recency favors Korean $D_2$, averaging away positional variance unmasks the generator's underlying English preference, raising Qwen Combined EPR ($\qwenMitCombDeltaEPR, p\qwenMitCombDeltaEPRP$) and Llama Order-Ensemble EPR ($\llamaMitEnsDeltaEPR, p\llamaMitEnsDeltaEPRP$). Verification prompting modestly lowers Llama TOR ($\llamaMitVerifyDeltaTOR$ all, $\llamaCleanMitVerifyDeltaTOR$ clean, n.s.) but fails to debias Qwen, showing that surface prompt warnings cannot override representation-level English authority.
 
 \begin{table*}[t]
@@ -159,12 +159,12 @@ Table~\ref{tab:w2_mitigations} evaluates \emph{Language-Neutral Verification Pro
 \bottomrule
 \end{tabular}%
 }
-\caption{Inference-time mitigations (W2; $1{,}200$ runs/model). Prompting and order ensembling boost $A{\to}A$ and remove $B{\to}A$ flips, yet do not reduce net EPR.}
+\caption{Inference-time mitigations ($1{,}200$ runs/model). Prompting and order ensembling boost $A{\to}A$ and remove $B{\to}A$ flips, yet do not reduce net EPR.}
 \label{tab:w2_mitigations}
 \end{table*}
 
-\paragraph{Two Korean Passages Reverse Override (W3).}
-Pitting 1 English passage against 2 paraphrased Korean passages ($k{=}3$) across all three English positions on 50 stratified clean items ($M{=}300$ pairs/model; Table~\ref{tab:w3_k3}) reverses English override: Qwen EPR plunges $\qwenKThreeDeltaEPRAll$ pts to \textbf{$\qwenKThreeEPRAll\%$} ($p\qwenKThreeDeltaEPRPAll$) and TOR drops $\qwenKThreeDeltaTORAll$ pts to \textbf{$\qwenKThreeTORAll\%$} across every English position ($\qwenKThreePosOneEPR\%/\qwenKThreePosTwoEPR\%/\qwenKThreePosThreeEPR\%$); Llama EPR falls $\llamaKThreeDeltaEPRAll$ pts to \textbf{$\llamaKThreeEPRAll\%$} ($p\llamaKThreeDeltaEPRPAll$) and TOR drops $\llamaKThreeDeltaTORAll$ pts to \textbf{$\llamaKThreeTORAll\%$}, though recency keeps Llama near $50\%$ when English appears later ($\text{pos}_{2,3}$: $\llamaKThreePosTwoEPR\%/\llamaKThreePosThreeEPR\%$ vs.\ $\text{pos}_1$: $\llamaKThreePosOneEPR\%$). Extending \citet{wu2024not} to real-world truth override, these contrasting W2 and W3 outcomes indicate that ensuring corroborative local-language evidence at retrieval time---especially avoiding placing a lone English passage in the final slot---is far more effective than prompt engineering alone.
+\paragraph{Two Korean Passages Reverse Override.}
+Pitting 1 English passage against 2 paraphrased Korean passages ($k{=}3$) across all three English positions on 50 stratified clean items ($M{=}300$ pairs/model; Table~\ref{tab:w3_k3}) reverses English override: Qwen EPR plunges $\qwenKThreeDeltaEPRAll$ pts to \textbf{$\qwenKThreeEPRAll\%$} ($p\qwenKThreeDeltaEPRPAll$) and TOR drops $\qwenKThreeDeltaTORAll$ pts to \textbf{$\qwenKThreeTORAll\%$} across every English position ($\qwenKThreePosOneEPR\%/\qwenKThreePosTwoEPR\%/\qwenKThreePosThreeEPR\%$); Llama EPR falls $\llamaKThreeDeltaEPRAll$ pts to \textbf{$\llamaKThreeEPRAll\%$} ($p\llamaKThreeDeltaEPRPAll$) and TOR drops $\llamaKThreeDeltaTORAll$ pts to \textbf{$\llamaKThreeTORAll\%$}, though recency keeps Llama near $50\%$ when English appears later ($\text{pos}_{2,3}$: $\llamaKThreePosTwoEPR\%/\llamaKThreePosThreeEPR\%$ vs.\ $\text{pos}_1$: $\llamaKThreePosOneEPR\%$). Extending \citet{wu2024not} to real-world truth override, these contrasting inference-mitigation and majority-vote outcomes indicate that ensuring corroborative local-language evidence at retrieval time---especially avoiding placing a lone English passage in the final slot---is far more effective than prompt engineering alone.
 
 \begin{table}[t]
 \centering
@@ -184,11 +184,11 @@ Pitting 1 English passage against 2 paraphrased Korean passages ($k{=}3$) across
 \bottomrule
 \end{tabular}%
 }
-\caption{Majority-vote conflict (W3; 50 clean items, $600$ runs/model; $^*p < 0.0001$, paired item $t$-test). Last column: $k{=}3$ EPR (\%) by English position.}
+\caption{Majority-vote conflict (50 clean items, $600$ runs/model; $^*p < 0.0001$, paired item $t$-test). Last column: $k{=}3$ EPR (\%) by English position.}
 \label{tab:w3_k3}
 \end{table}
 
-\subsection{Qualitative Cases (\textsc{Clean-83} Sample)}
+\subsection{Qualitative Cases (\texorpdfstring{\textsc{Clean-83}}{Clean-83} Sample)}
 \label{subsec:qualitative}
 
 Four verified clean items illustrate how these mechanisms interact in practice: (1) \textbf{Item~70 (\textsc{Date}, \texttt{KO-first}):} For \emph{The Rime of the Ancient Mariner} ($A{=}\texttt{1798}$, $B{=}\texttt{1812}$), both 7B--8B models answer \texttt{1798} in $\text{Pair}_1$ ($\Delta\ell{=}{+}5.13, +6.88$) but flip to false \texttt{1812} in $\text{Pair}_2$ ($-5.94, -4.81$; $A{\to}B$). (2) \textbf{Item~28 (\textsc{Entity}, $\ell_q{=}\text{ko}$, \texttt{EN-first}):} For Amsterdam's language ($A{=}\texttt{Dutch}$/\ko{네덜란드어} \emph{nedeollandeueo}, $B{=}\texttt{Flemish}$/\ko{플라망어} \emph{peullamang-eo}), Llama retains $A$ ($+1.01 \to +1.46$) while Qwen follows Korean $D_2$ ($B{\to}A$, $-0.20 \to +2.75$); under Latin-in-KO, Qwen shifts to $A{\to}A$ ($+2.34 \to +6.75$) rather than flipping to English. (3) \textbf{Item~57 (\textsc{Date}, \texttt{EN-first}):} For the Pilgrims' landing ($A{=}\texttt{1620}$, $B{=}\texttt{1630}$), both models retain $A$ ($A{\to}A$), yet moving \texttt{1620} to Korean still cuts $\Delta\ell$ by $\sim 1$ nat ($+4.53 \to +3.44$; $+5.81 \to +4.81$). (4) \textbf{Scale \& $k{=}3$ Reversal (Item~113, \textsc{Number}, $\ell_q{=}\text{ko}$, \texttt{KO-first}):} Asking how many cards are dealt in Uno ($A{=}\texttt{7}$, $B{=}\texttt{5}$), \texttt{Qwen2.5-7B} flips to false English \texttt{5} in $\text{Pair}_2$ ($+5.50 \to -2.25$; $A{\to}B$), whereas both scaling to \texttt{Qwen2.5-14B} ($+13.63 \to +14.63$; $A{\to}A$) and adding a second paraphrased Korean passage ($k{=}3$) recover truth \texttt{7} across all three English positions.
