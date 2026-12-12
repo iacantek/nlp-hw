@@ -1,0 +1,22 @@
+MKQA-Conflict-150 Dataset License
+=================================
+
+The benchmark files in this directory (`mkqa_conflict_150.json` and
+`mkqa_conflict_150_audit.json`) are derived from the Apple Multilingual
+Knowledge Questions and Answers (MKQA) dataset (Longpre et al., 2021;
+https://github.com/apple/ml-mkqa), which is distributed under the
+Creative Commons Attribution-ShareAlike 3.0 Unported License (CC BY-SA 3.0).
+
+In compliance with the ShareAlike terms of CC BY-SA 3.0, MKQA-Conflict-150
+and its accompanying item-level audit metadata are released under the
+Creative Commons Attribution-ShareAlike 3.0 Unported License (CC BY-SA 3.0):
+
+    https://creativecommons.org/licenses/by-sa/3.0/
+
+Original Source Attribution:
+    Shayne Longpre, Yi Lu, and Joachim Daiber. 2021. MKQA: A Linguistically
+    Diverse Benchmark for Multilingual Open Domain Question Answering.
+    Transactions of the Association for Computational Linguistics, 9:1389-1406.
+
+Note: All Python source code and evaluation scripts in this repository remain
+licensed under the MIT License (see root LICENSE file).

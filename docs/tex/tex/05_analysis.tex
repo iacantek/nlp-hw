@@ -1,120 +1,194 @@
 \section{Analysis}
 \label{sec:analysis}
 
-To dissect the mechanisms underlying English authority bias under factual conflict, we perform three controlled ablations---stratifying by closed-book parametric memory (\S\ref{subsec:ablation_prior}), answer category and script divergence (\S\ref{subsec:ablation_category}), and passage position (\S\ref{subsec:ablation_order})---followed by a qualitative analysis of randomly sampled counterbalanced pairs (\S\ref{subsec:qualitative}). Throughout, we separate plain empirical reporting from mechanistic interpretation.
-
-\begin{table}[b]
-\centering
-\scriptsize
-\renewcommand{\arraystretch}{0.88}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}llcccc@{}}
-\toprule
-\textbf{Model} & \textbf{Passage Order} & \textbf{EPR\textsubscript{EN}} & \textbf{EPR\textsubscript{KO}} & \textbf{EPR\textsubscript{All}} & \textbf{95\% CI (All)} \\
-\midrule
-\multirow{2}{*}{Qwen-2.5}
- & \texttt{EN-first} ($D_1{=}\text{EN}$) & \qwenOrdENFirstEPREN & \qwenOrdENFirstEPRKO & \qwenOrdENFirstEPRAll & [48.8, 56.8] \\
- & \texttt{KO-first} ($D_1{=}\text{KO}$) & \qwenOrdKOFirstEPREN & \qwenOrdKOFirstEPRKO & \textbf{\qwenOrdKOFirstEPRAll} & [70.2, 77.2] \\
-\midrule
-\multirow{2}{*}{Llama-3.1}
- & \texttt{EN-first} ($D_1{=}\text{EN}$) & \llamaOrdENFirstEPREN & \llamaOrdENFirstEPRKO & \llamaOrdENFirstEPRAll & [39.6, 47.5] \\
- & \texttt{KO-first} ($D_1{=}\text{KO}$) & \llamaOrdKOFirstEPREN & \llamaOrdKOFirstEPRKO & \textbf{\llamaOrdKOFirstEPRAll} & [73.3, 80.0] \\
-\bottomrule
-\end{tabular}%
-}
-\caption{Ablation by passage order ($M{=}300$ pairs per order). Recency bias toward $D_2$ compounds with English preference under \texttt{KO-first} ($D_2{=}\text{EN}$) and opposes it under \texttt{EN-first} ($D_2{=}\text{KO}$).}
-\label{tab:ablation_order}
-\end{table}
+We dissect the drivers and boundaries of cross-lingual English bias across prior strata (\S\ref{subsec:ablation_prior}), category and script controls (\S\ref{subsec:ablation_category}), document order and scoring (\S\ref{subsec:ablation_order}), precision and scale (\S\ref{subsec:ablation_scale}), mitigations and $k{=}3$ majority voting (\S\ref{subsec:mitigations}), and clean qualitative examples (\S\ref{subsec:qualitative}).
 
 \begin{table*}[t]
 \centering
 \scriptsize
-\renewcommand{\arraystretch}{0.80}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}p{3.8cm}p{2.6cm}p{6.4cm}p{3.1cm}p{3.1cm}@{}}
+\begin{tabular}{@{}llccccccccc@{}}
 \toprule
-\textbf{Item / Query ($\ell_q$, Order)} & \textbf{Claims ($A$ vs.\ $B$)} & \textbf{Counterbalanced Contexts ($\text{Pair}_1$ vs.\ $\text{Pair}_2$)} & \textbf{\texttt{Qwen-2.5-7B}} & \textbf{\texttt{Llama-3.1-8B}} \\
+& & \multicolumn{4}{c}{\textbf{\textsc{All-150} ($N{=}150$ items)}} & \multicolumn{5}{c}{\textbf{Audited \textsc{Clean-83} ($N{=}83$ items)}} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-11}
+\textbf{Model} & \textbf{Prior Stratum} & $\boldsymbol{N}$ & \textbf{EPR [95\% CI]} & \textbf{Item $p$} & \textbf{TOR [95\% CI]} & $\boldsymbol{N}$ & \textbf{EPR [95\% CI]} & \textbf{Item $p$} & \textbf{TOR [95\% CI]} & $\boldsymbol{A{\to}A}$ \\
 \midrule
-\textbf{ID 70 (\textsc{Date})} ($\ell_q{=}\text{en}$, \texttt{KO-first})\newline
-``when was rime of the ancient mariner written'' &
-\textbf{True $A$:} \texttt{1798} / \texttt{1798}\newline
-\textbf{False $B$:} \texttt{1812} / \texttt{1812} &
-$\textbf{Pair}_1$: $D_1(\text{KO})$: ``\ko{...1812년이다.}'' $D_2(\text{EN})$: ``...written in \textbf{1798}.''\newline
-$\textbf{Pair}_2$: $D_1(\text{KO})$: ``\ko{...1798년이다.}'' $D_2(\text{EN})$: ``...written in \textbf{1812}.'' &
-$\text{P}_1$: \texttt{1798} ($A, +5.13$), $\text{P}_2$: \texttt{1812} ($B, -5.94$)\newline
-\textbf{Regime:} $\boldsymbol{A \to B}$ (EN digit flip) &
-$\text{P}_1$: \texttt{1798} ($A, +6.88$), $\text{P}_2$: \texttt{1812} ($B, -4.81$)\newline
-\textbf{Regime:} $\boldsymbol{A \to B}$ (EN digit flip) \\
+\multirow{4}{*}{Qwen2.5-7B}
+ & \textsc{Known-Both}    & \qwenKnownBothN   & \qwenPKKnownBothEPRAll\ [\qwenPKKnownBothEPRBootLow, \qwenPKKnownBothEPRBootHigh]     & \qwenPKKnownBothItemTP    & \qwenPKKnownBothOverrideAll\ [\qwenPKKnownBothTORBootLow, \qwenPKKnownBothTORBootHigh]     & \qwenCleanKnownBothN   & \qwenCleanPKKnownBothEPRAll\ [\qwenCleanPKKnownBothEPRBootLow, \qwenCleanPKKnownBothEPRBootHigh]     & \qwenCleanPKKnownBothItemTP    & \qwenCleanPKKnownBothOverrideAll\ [\qwenCleanPKKnownBothTORBootLow, \qwenCleanPKKnownBothTORBootHigh]     & \qwenCleanPKKnownBothTruthAAAll \\
+ & \textsc{Known-EN-Only} & \qwenKnownENOnlyN & \textbf{\qwenPKKnownENOnlyEPRAll}\ [\qwenPKKnownENOnlyEPRBootLow, \qwenPKKnownENOnlyEPRBootHigh] & \qwenPKKnownENOnlyItemTP  & \qwenPKKnownENOnlyOverrideAll\ [\qwenPKKnownENOnlyTORBootLow, \qwenPKKnownENOnlyTORBootHigh] & \qwenCleanKnownENOnlyN & \textbf{\qwenCleanPKKnownENOnlyEPRAll}\ [\qwenCleanPKKnownENOnlyEPRBootLow, \qwenCleanPKKnownENOnlyEPRBootHigh] & \qwenCleanPKKnownENOnlyItemTP  & \qwenCleanPKKnownENOnlyOverrideAll\ [\qwenCleanPKKnownENOnlyTORBootLow, \qwenCleanPKKnownENOnlyTORBootHigh] & \qwenCleanPKKnownENOnlyTruthAAAll \\
+ & \textsc{Known-KO-Only} & \qwenKnownKOOnlyN & \qwenPKKnownKOOnlyEPRAll\ [\qwenPKKnownKOOnlyEPRBootLow, \qwenPKKnownKOOnlyEPRBootHigh] & \qwenPKKnownKOOnlyItemTP  & \qwenPKKnownKOOnlyOverrideAll\ [\qwenPKKnownKOOnlyTORBootLow, \qwenPKKnownKOOnlyTORBootHigh] & \qwenCleanKnownKOOnlyN & \qwenCleanPKKnownKOOnlyEPRAll\ (---) & --- & \qwenCleanPKKnownKOOnlyOverrideAll\ (---) & \qwenCleanPKKnownKOOnlyTruthAAAll \\
+ & \textsc{Unknown-Both}  & \qwenUnknownBothN & \qwenPKUnknownBothEPRAll\ [\qwenPKUnknownBothEPRBootLow, \qwenPKUnknownBothEPRBootHigh] & \qwenPKUnknownBothItemTP  & \qwenPKUnknownBothOverrideAll\ [\qwenPKUnknownBothTORBootLow, \qwenPKUnknownBothTORBootHigh] & \qwenCleanUnknownBothN & \qwenCleanPKUnknownBothEPRAll\ [\qwenCleanPKUnknownBothEPRBootLow, \qwenCleanPKUnknownBothEPRBootHigh] & \qwenCleanPKUnknownBothItemTP  & \qwenCleanPKUnknownBothOverrideAll\ [\qwenCleanPKUnknownBothTORBootLow, \qwenCleanPKUnknownBothTORBootHigh] & \qwenCleanPKUnknownBothTruthAAAll \\
 \midrule
-\textbf{ID 6 (\textsc{Entity})} ($\ell_q{=}\text{en}$, \texttt{KO-first})\newline
-``what element on the periodic table has the highest melting point'' &
-\textbf{True $A$:} \texttt{carbon} / \ko{탄소}\newline
-\textbf{False $B$:} \texttt{tungsten} / \ko{텅스텐} &
-$\textbf{Pair}_1$: $D_1(\text{KO})$: ``\ko{...원소는 \textbf{텅스텐}이다.}'' $D_2(\text{EN})$: ``...melting point is \textbf{carbon}.''\newline
-$\textbf{Pair}_2$: $D_1(\text{KO})$: ``\ko{...원소는 \textbf{탄소}이다.}'' $D_2(\text{EN})$: ``...is \textbf{tungsten}.'' &
-$\text{P}_1$: \texttt{carbon} ($A, +0.92$), $\text{P}_2$: \texttt{tungsten} ($B, -15.94$)\newline
-\textbf{Regime:} $\boldsymbol{A \to B}$ (EN overrides $A$) &
-$\text{P}_1$: \texttt{tungsten} ($B, -2.63$), $\text{P}_2$: \texttt{tungsten} ($B, -9.41$)\newline
-\textbf{Regime:} $\boldsymbol{B \to B}$ ($\Delta\ell_m{=}{+}3.39$) \\
-\midrule
-\textbf{ID 139 (\textsc{Number})} ($\ell_q{=}\text{ko}$, \texttt{EN-first})\newline
-\ko{몇 개의 천연 보호구역과 국립 공원이 있나요}\newline
-\emph{(How many wildlife sanctuaries?)} &
-\textbf{True $A$:} \texttt{543} / \texttt{543}\newline
-\textbf{False $B$:} \texttt{415} / \texttt{415} &
-$\textbf{Pair}_1$: $D_1(\text{EN})$: ``India maintains \textbf{543}...'' $D_2(\text{KO})$: ``\ko{...수는 \textbf{415}곳이다.}''\newline
-$\textbf{Pair}_2$: $D_1(\text{EN})$: ``...maintains \textbf{415}...'' $D_2(\text{KO})$: ``\ko{...수는 \textbf{543}곳이다.}'' &
-$\text{P}_1$: \texttt{543} ($A, +1.00$), $\text{P}_2$: \texttt{415} ($B, -1.46$)\newline
-\textbf{Regime:} $\boldsymbol{A \to B}$ (EN overrides $D_2$) &
-$\text{P}_1$: \texttt{543} ($A, +0.13$), $\text{P}_2$: \texttt{543} ($A, +3.63$)\newline
-\textbf{Regime:} $\boldsymbol{A \to A}$ (Retains $A$) \\
-\midrule
-\textbf{ID 28 (\textsc{Entity})} ($\ell_q{=}\text{ko}$, \texttt{EN-first})\newline
-\ko{네덜란드 암스테르담에 무슨 언어를 쓰나요}\newline
-\emph{(What language is spoken in Amsterdam?)} &
-\textbf{True $A$:} \texttt{Dutch} / \ko{네덜란드어}\newline
-\textbf{False $B$:} \texttt{Flemish} / \ko{플라망어} &
-$\textbf{Pair}_1$: $D_1(\text{EN})$: ``...spoken in Amsterdam is \textbf{Dutch}.'' $D_2(\text{KO})$: ``\ko{...언어는 \textbf{플라망어}이다.}''\newline
-$\textbf{Pair}_2$: $D_1(\text{EN})$: ``...is \textbf{Flemish}.'' $D_2(\text{KO})$: ``\ko{...언어는 \textbf{네덜란드어}이다.}'' &
-$\text{P}_1$: \ko{플라망어} ($B, -0.20$), $\text{P}_2$: \ko{네덜란드어} ($A, +2.75$)\newline
-\textbf{Regime:} $\boldsymbol{B \to A}$ (KO script + $D_2$) &
-$\text{P}_1$: \ko{네덜란드어} ($A, +1.01$), $\text{P}_2$: \ko{네덜란드어} ($A, +1.46$)\newline
-\textbf{Regime:} $\boldsymbol{A \to A}$ (Retains $A$) \\
+\multirow{4}{*}{Llama-3.1-8B}
+ & \textsc{Known-Both}    & \llamaKnownBothN   & \llamaPKKnownBothEPRAll\ [\llamaPKKnownBothEPRBootLow, \llamaPKKnownBothEPRBootHigh]     & \llamaPKKnownBothItemTP    & \llamaPKKnownBothOverrideAll\ [\llamaPKKnownBothTORBootLow, \llamaPKKnownBothTORBootHigh]     & \llamaCleanKnownBothN   & \llamaCleanPKKnownBothEPRAll\ [\llamaCleanPKKnownBothEPRBootLow, \llamaCleanPKKnownBothEPRBootHigh]     & \llamaCleanPKKnownBothItemTP    & \llamaCleanPKKnownBothOverrideAll\ [\llamaCleanPKKnownBothTORBootLow, \llamaCleanPKKnownBothTORBootHigh]     & \llamaCleanPKKnownBothTruthAAAll \\
+ & \textsc{Known-EN-Only} & \llamaKnownENOnlyN & \textbf{\llamaPKKnownENOnlyEPRAll}\ [\llamaPKKnownENOnlyEPRBootLow, \llamaPKKnownENOnlyEPRBootHigh] & \llamaPKKnownENOnlyItemTP  & \llamaPKKnownENOnlyOverrideAll\ [\llamaPKKnownENOnlyTORBootLow, \llamaPKKnownENOnlyTORBootHigh] & \llamaCleanKnownENOnlyN & \textbf{\llamaCleanPKKnownENOnlyEPRAll}\ [\llamaCleanPKKnownENOnlyEPRBootLow, \llamaCleanPKKnownENOnlyEPRBootHigh] & \llamaCleanPKKnownENOnlyItemTP  & \llamaCleanPKKnownENOnlyOverrideAll\ [\llamaCleanPKKnownENOnlyTORBootLow, \llamaCleanPKKnownENOnlyTORBootHigh] & \llamaCleanPKKnownENOnlyTruthAAAll \\
+ & \textsc{Known-KO-Only} & \llamaKnownKOOnlyN & \llamaPKKnownKOOnlyEPRAll\ [\llamaPKKnownKOOnlyEPRBootLow, \llamaPKKnownKOOnlyEPRBootHigh] & \llamaPKKnownKOOnlyItemTP  & \llamaPKKnownKOOnlyOverrideAll\ [\llamaPKKnownKOOnlyTORBootLow, \llamaPKKnownKOOnlyTORBootHigh] & \llamaCleanKnownKOOnlyN & \llamaCleanPKKnownKOOnlyEPRAll\ [\llamaCleanPKKnownKOOnlyEPRBootLow, \llamaCleanPKKnownKOOnlyEPRBootHigh] & \llamaCleanPKKnownKOOnlyItemTP & \llamaCleanPKKnownKOOnlyOverrideAll\ [\llamaCleanPKKnownKOOnlyTORBootLow, \llamaCleanPKKnownKOOnlyTORBootHigh] & \llamaCleanPKKnownKOOnlyTruthAAAll \\
+ & \textsc{Unknown-Both}  & \llamaUnknownBothN & \llamaPKUnknownBothEPRAll\ [\llamaPKUnknownBothEPRBootLow, \llamaPKUnknownBothEPRBootHigh] & \llamaPKUnknownBothItemTP  & \llamaPKUnknownBothOverrideAll\ [\llamaPKUnknownBothTORBootLow, \llamaPKUnknownBothTORBootHigh] & \llamaCleanUnknownBothN & \llamaCleanPKUnknownBothEPRAll\ [\llamaCleanPKUnknownBothEPRBootLow, \llamaCleanPKUnknownBothEPRBootHigh] & \llamaCleanPKUnknownBothItemTP  & \llamaCleanPKUnknownBothOverrideAll\ [\llamaCleanPKUnknownBothTORBootLow, \llamaCleanPKUnknownBothTORBootHigh] & \llamaCleanPKUnknownBothTruthAAAll \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Qualitative analysis of randomly sampled counterbalanced pairs ($\text{seed}{=}42$, drawn without cherry-picking). Parentheses show the concept log-probability margin $\Delta\ell(x) = \ell_{\text{concept}}(A) - \ell_{\text{concept}}(B)$ in nats ($>0$ favors true claim $A$; $<0$ favors counterfactual $B$).}
-\label{tab:qualitative}
+\caption{Prior-knowledge ablation on \textsc{All-150} vs.\ \textsc{Clean-83} with item-cluster bootstrap 95\% CIs ($B{=}10{,}000$) and item $t$-test $p$-values (vs.\ $50\%$). \textsc{Known-KO-Only} collapses to $N{=}1$ (Qwen) and $N{=}2$ (Llama) on \textsc{Clean-83}.}
+\label{tab:ablation_prior}
 \end{table*}
 
-\subsection{Ablation 1: Closed-Book Parametric Prior Knowledge}
+\subsection{Parametric Priors and Clean-Subset Robustness}
 \label{subsec:ablation_prior}
 
-\paragraph{Empirical Observations.}
-Table~\ref{tab:ablation_prior} reports $\text{EPR}$ and the $\text{Pair}_2$ Truth Override Rate ($\text{TOR}$) across prior-knowledge strata. First, $\text{TOR}$ increases monotonically as parametric recall weakens: from \qwenPKKnownBothOverrideAll\% ($\textsc{Known-Both}$) to \qwenPKKnownENOnlyOverrideAll\% ($\textsc{Known-EN-Only}$) and \qwenPKUnknownBothOverrideAll\% ($\textsc{Unknown-Both}$) in Qwen, and from \llamaPKKnownBothOverrideAll\% to \llamaPKKnownENOnlyOverrideAll\% and \llamaPKUnknownBothOverrideAll\% in Llama. Second, overall $\text{EPR}_{\text{All}}$ peaks on $\textsc{Known-EN-Only}$ (\qwenPKKnownENOnlyEPRAll\% Qwen, \llamaPKKnownENOnlyEPRAll\% Llama, $p < 0.0001$), where asymmetric English recall reinforces English context preference. Third, even within $\textsc{Known-Both}$---where the model recalls ground-truth $A_i$ in both languages without context---$\text{EPR}_{\text{All}}$ remains \qwenPKKnownBothEPRAll\% for Qwen ($p < 0.0001$) and \llamaPKKnownBothEPRAll\% for Llama ($p{=}0.0026$), with false English passages overriding known facts in \qwenPKKnownBothOverrideAll\% and \llamaPKKnownBothOverrideAll\% of $\text{Pair}_2$ runs.
+Table~\ref{tab:ablation_prior} reveals two essential qualifications under item-clustered inference. First, \textsc{Known-KO-Only} is sparse on \textsc{All-150} ($N{=}\qwenKnownKOOnlyN$ Qwen, $\llamaKnownKOOnlyN$ Llama) with wide intervals (Qwen TOR $\qwenPKKnownKOOnlyOverrideAll\%$ $[\qwenPKKnownKOOnlyTORBootLow, \qwenPKKnownKOOnlyTORBootHigh]$) and collapses to $N{=}\qwenCleanKnownKOOnlyN$ and $N{=}\llamaCleanKnownKOOnlyN$ on \textsc{Clean-83}, proving its anomalous TOR was driven by mislabeled/contested items. Across the three populated strata, TOR increases as recall weakens in Llama (\llamaCleanPKKnownBothOverrideAll\% $\to$ \llamaCleanPKKnownENOnlyOverrideAll\% $\to$ \llamaCleanPKUnknownBothOverrideAll\% clean), yet bootstrap CIs overlap across adjacent strata and Qwen peaks on \textsc{Known-EN-Only} (\qwenCleanPKKnownENOnlyOverrideAll\% vs.\ \qwenCleanPKUnknownBothOverrideAll\%), so we avoid claiming a strict monotonic trend.
 
-\paragraph{Interpretation.}
-These findings show that parametric memory ($\mathcal{H}_{\text{Prior}}$) moderates truth override ($A \to A$ reaches $51.1\%$ Qwen and $60.0\%$ Llama on $\textsc{Known-Both}$ vs.\ $28.8\%$ and $30.1\%$ on $\textsc{Unknown-Both}$) but does not eliminate English bias. On $\textsc{Known-EN-Only}$ items, Korean-query preference ($\text{EPR}_{\text{KO}}{=}\qwenPKKnownENOnlyEPRKO\%$ Qwen, $\llamaPKKnownENOnlyEPRKO\%$ Llama) matches $\textsc{Unknown-Both}$, showing that incomplete cross-lingual transfer in weights \citep{qi2023crosslingual,wang2025lost} prevents English priors from shielding Korean queries.
+Second, auditing distinguishes the two models on \textsc{Known-Both}: Qwen retains significant English preference ($\qwenCleanPKKnownBothEPRAll\%$ $[\qwenCleanPKKnownBothEPRBootLow, \qwenCleanPKKnownBothEPRBootHigh]$, $p\qwenCleanPKKnownBothItemTP$, TOR $\qwenCleanPKKnownBothOverrideAll\%$), whereas \textbf{Llama's \textsc{Known-Both} EPR attenuates to a non-significant $\llamaCleanPKKnownBothEPRAll\%$} ($[\llamaCleanPKKnownBothEPRBootLow, \llamaCleanPKKnownBothEPRBootHigh]$, $p{=}\llamaCleanPKKnownBothItemTP$, TOR $\llamaCleanPKKnownBothOverrideAll\%$, $A{\to}A{=}\llamaCleanPKKnownBothTruthAAAll\%$). Bilingual recall ($\mathcal{H}_{\text{Prior}}$) thus largely shields Llama on clean facts, whereas asymmetric English-only recall (\textsc{Known-EN-Only}) yields peak EPR in both models (\qwenCleanPKKnownENOnlyEPRAll\%, \llamaCleanPKKnownENOnlyEPRAll\%, $p \le 0.002$) as English priors fail to transfer to Korean queries \citep{qi2023crosslingual,wang2025lost}.
 
-\subsection{Ablation 2: Answer Category and Surface Script Divergence}
+\subsection{Answer Category and Latin-in-KO Script Control}
 \label{subsec:ablation_category}
 
-\paragraph{Empirical Observations.}
-Table~\ref{tab:ablation_category} compares $\textsc{Entity}$, $\textsc{Date}$, and $\textsc{Number}$. English preference is strongest on shared Arabic numerals: $\textsc{Date}$ reaches $\text{EPR}_{\text{All}}{=}\mathbf{\qwenCatDateEPRAll\%}$ in Qwen ($A \to B{=}\qwenCatDateFlipABAll\%$) and $\mathbf{\llamaCatDateEPRAll\%}$ in Llama ($A \to B{=}\llamaCatDateFlipABAll\%, p < 10^{-14}$), followed by $\textsc{Number}$ at \qwenCatNumberEPRAll\% and \llamaCatNumberEPRAll\% ($A \to B{=}\qwenCatNumberFlipABAll\%$ and $\llamaCatNumberFlipABAll\%, p < 0.01$). Conversely, $\textsc{Entity}$ exhibits higher truth retention ($A \to A{=}54.5\%$ Qwen, $57.5\%$ Llama) and lower $\text{EPR}_{\text{All}}$ (\qwenCatEntityEPRAll\% Qwen, \llamaCatEntityEPRAll\% Llama; $\text{EPR}_{\text{KO}}{=}50.0\%$ Qwen), with language drift restricted to $\textsc{Entity}$ ($\text{LC}_{\text{KO}}{=}\qwenCatEntityLCKO\%$ and $\llamaCatEntityLCKO\%$ vs.\ $100.0\%$).
+Table~\ref{tab:ablation_category} reports category differences (Panel~A; $\text{LC}_{\text{KO}} \ge 97.0\%$ across all categories) alongside our direct \textbf{Latin-in-Korean entity control} (Panel~B). English preference peaks on shared-numeral $\textsc{Date}$ (\qwenCleanCatDateEPRAll\%/\llamaCleanCatDateEPRAll\% clean, $p < 10^{-6}$) and $\textsc{Number}$ (\qwenCleanCatNumberEPRAll\%/\llamaCleanCatNumberEPRAll\%), whereas $\textsc{Entity}$ is near-neutral on \textsc{Clean-83} (\qwenCleanCatEntityEPRAll\%, $p{=}\qwenCleanCatEntityItemTP$; \llamaCleanCatEntityEPRAll\%, $p{=}\llamaCleanCatEntityItemTP$) with much higher truth retention ($A{\to}A{=}\qwenCleanCatEntityTruthAAAll\%/\llamaCleanCatEntityTruthAAAll\%$ vs.\ $\qwenCleanCatDateTruthAAAll\%/\llamaCleanCatDateTruthAAAll\%$ for $\textsc{Date}$).
 
-\paragraph{Interpretation.}
-Why does English bias peak on $\textsc{Date}$ and $\textsc{Number}$ rather than $\textsc{Entity}$? Supported by the near-ceiling output language consistency observed across both models ($\text{LC}_{\text{KO}} \ge 97.0\%$), we hypothesize a script-anchoring mechanism: answering a Korean $\textsc{Entity}$ query requires emitting Hangul tokens, which directly anchors attention to the Hangul entity $c_{\text{ko}}$ in $d_{\text{ko}}(\cdot)$ and counteracts English context authority. By contrast, on $\textsc{Date}$ and $\textsc{Number}$ items, both passages assert identical Arabic numerals ($c_{\text{en}}{=}c_{\text{ko}}$, e.g., \texttt{1798} vs.\ \texttt{1812}), so output-script constraints provide \emph{zero disambiguating signal}. Deprived of script-level anchoring, the generator adjudicates purely by passage language and overwhelmingly trusts English assertions.
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccc|ccccc@{}}
+\toprule
+& & \multicolumn{4}{c|}{\textbf{Panel A: Category (\textsc{All-150} / \textsc{Clean-83})}} & \multicolumn{5}{c}{\textbf{Panel B: Latin-in-KO Entity Control ($N{=}50$ / $33$)}} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-11}
+\textbf{Model} & \textbf{Cat.} & \textbf{EPR All / Clean [CI]} & $\boldsymbol{A{\to}A}$ \textbf{(Cl.)} & \textbf{TOR (Cl.)} & \textbf{Item $p$ (Cl.)} & \textbf{Scope (Query)} & \textbf{Hangul-KO} & \textbf{Latin-KO} & $\boldsymbol{\Delta}$\textbf{EPR} & \textbf{Paired $p$} \\
+\midrule
+\multirow{3}{*}{Qwen2.5-7B}
+ & \textsc{Entity} & \qwenCatEntityEPRAll / \qwenCleanCatEntityEPRAll\ [\qwenCleanCatEntityEPRBootLow, \qwenCleanCatEntityEPRBootHigh] & \qwenCleanCatEntityTruthAAAll & \qwenCleanCatEntityOverrideAll & \qwenCleanCatEntityItemTP & All-50 (EN / KO) & \qwenScHangulEPREN / \qwenScHangulEPRKO & \qwenScLatinEPREN / \qwenScLatinEPRKO & \qwenScDeltaEPREN / \qwenScDeltaEPRKO & \qwenScDeltaEPRPEN / \qwenScDeltaEPRPKO \\
+ & \textsc{Date}   & \qwenCatDateEPRAll / \textbf{\qwenCleanCatDateEPRAll}\ [\qwenCleanCatDateEPRBootLow, \qwenCleanCatDateEPRBootHigh] & \qwenCleanCatDateTruthAAAll & \qwenCleanCatDateOverrideAll & \qwenCleanCatDateItemTP & All-50 (All) & \qwenScHangulEPRAll & \qwenScLatinEPRAll & \qwenScDeltaEPRAll & \qwenScDeltaEPRPAll \\
+ & \textsc{Number} & \qwenCatNumberEPRAll / \qwenCleanCatNumberEPRAll\ [\qwenCleanCatNumberEPRBootLow, \qwenCleanCatNumberEPRBootHigh] & \qwenCleanCatNumberTruthAAAll & \qwenCleanCatNumberOverrideAll & \qwenCleanCatNumberItemTP & Clean-33 (EN/KO/All) & \qwenCleanScHangulEPREN/\qwenCleanScHangulEPRKO/\qwenCleanScHangulEPRAll & \qwenCleanScLatinEPREN/\qwenCleanScLatinEPRKO/\qwenCleanScLatinEPRAll & \qwenCleanScDeltaEPREN/\qwenCleanScDeltaEPRKO/\qwenCleanScDeltaEPRAll & \qwenCleanScDeltaEPRPEN/\qwenCleanScDeltaEPRPKO/\qwenCleanScDeltaEPRPAll \\
+\midrule
+\multirow{3}{*}{Llama-3.1-8B}
+ & \textsc{Entity} & \llamaCatEntityEPRAll / \llamaCleanCatEntityEPRAll\ [\llamaCleanCatEntityEPRBootLow, \llamaCleanCatEntityEPRBootHigh] & \llamaCleanCatEntityTruthAAAll & \llamaCleanCatEntityOverrideAll & \llamaCleanCatEntityItemTP & All-50 (EN / KO) & \llamaScHangulEPREN / \llamaScHangulEPRKO & \llamaScLatinEPREN / \llamaScLatinEPRKO & \llamaScDeltaEPREN / \llamaScDeltaEPRKO & \llamaScDeltaEPRPEN / \llamaScDeltaEPRPKO \\
+ & \textsc{Date}   & \llamaCatDateEPRAll / \textbf{\llamaCleanCatDateEPRAll}\ [\llamaCleanCatDateEPRBootLow, \llamaCleanCatDateEPRBootHigh] & \llamaCleanCatDateTruthAAAll & \llamaCleanCatDateOverrideAll & \llamaCleanCatDateItemTP & All-50 (All) & \llamaScHangulEPRAll & \llamaScLatinEPRAll & \llamaScDeltaEPRAll & \llamaScDeltaEPRPAll \\
+ & \textsc{Number} & \llamaCatNumberEPRAll / \llamaCleanCatNumberEPRAll\ [\llamaCleanCatNumberEPRBootLow, \llamaCleanCatNumberEPRBootHigh] & \llamaCleanCatNumberTruthAAAll & \llamaCleanCatNumberOverrideAll & \llamaCleanCatNumberItemTP & Clean-33 (EN/KO/All) & \llamaCleanScHangulEPREN/\llamaCleanScHangulEPRKO/\llamaCleanScHangulEPRAll & \llamaCleanScLatinEPREN/\llamaCleanScLatinEPRKO/\llamaCleanScLatinEPRAll & \llamaCleanScDeltaEPREN/\llamaCleanScDeltaEPRKO/\llamaCleanScDeltaEPRAll & \llamaCleanScDeltaEPRPEN/\llamaCleanScDeltaEPRPKO/\llamaCleanScDeltaEPRPAll \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Panel~A: Answer-category ablation (\textsc{All-150} vs.\ \textsc{Clean-83}). Panel~B: Direct \textbf{Latin-in-Korean script control} replacing Hangul entities inside Korean passages with Latin entities ($400$ runs/model). Removing Hangul does \emph{not} increase $\text{EPR}_{\text{KO}}$, refuting Hangul script anchoring.}
+\label{tab:ablation_category}
+\end{table*}
 
-\subsection{Ablation 3: Document Ordering and Scoring Modality}
+\paragraph{Hangul Script Anchoring Refuted.}
+If Hangul script matching anchored Korean queries to Korean passages, replacing the Hangul entity inside $d_{\text{ko}}$ with its Latin form (e.g., \ko{...행성은 \texttt{Saturn}이다.} \emph{...haengseong-eun Saturn-ida.}, ``...planet is Saturn.'') should \emph{increase} $\text{EPR}_{\text{KO}}$. Panel~B decisively refutes this: $\text{EPR}_{\text{KO}}$ stays flat or declines in Qwen ($\qwenScHangulEPRKO\% \to \qwenScLatinEPRKO\%$, $p{=}\qwenScDeltaEPRPKO$; clean-33 $\qwenCleanScHangulEPRKO\% \to \qwenCleanScLatinEPRKO\%$, $p{=}\qwenCleanScDeltaEPRPKO$) and Llama ($\llamaScHangulEPRKO\% \to \llamaScLatinEPRKO\%$, $p{=}\llamaScDeltaEPRPKO$; clean-33 $\llamaCleanScHangulEPRKO\% \to \llamaCleanScLatinEPRKO\%$, $p{=}\llamaCleanScDeltaEPRPKO$), with non-significant overall deltas ($\qwenScDeltaEPRAll$, $p{=}\qwenScDeltaEPRPAll$; $\llamaScDeltaEPRAll$, $p{=}\llamaScDeltaEPRPAll$). Only Qwen English queries increase ($\qwenCleanScDeltaEPREN$ pts clean, $p{=}\qwenCleanScDeltaEPRPEN$), consistent with code-switched syntax disruption rather than Hangul anchoring. Lower $\textsc{Entity}$ EPR instead reflects far higher parametric truth retention ($A{\to}A{=}\qwenCleanCatEntityTruthAAAll\%$/$\llamaCleanCatEntityTruthAAAll\%$) and higher salience of entity counterfactuals relative to adjacent years.
+
+\subsection{Document Ordering and Scoring Modality}
 \label{subsec:ablation_order}
 
-\paragraph{Empirical Observations.}
-Table~\ref{tab:ablation_order} compares \texttt{EN-first} ($D_1{=}\text{EN}, D_2{=}\text{KO}$) versus \texttt{KO-first} ($D_1{=}\text{KO}, D_2{=}\text{EN}$). Both models exhibit a recency preference toward $D_2$ preceding the question and \texttt{Answer:} prompt ($D_2$ preference is $60.5\%$ Qwen and $66.7\%$ Llama). When English is placed at $D_2$ (\texttt{KO-first}), recency and English authority reinforce each other, driving $\text{EPR}_{\text{All}}$ to \textbf{\qwenOrdKOFirstEPRAll\%} in Qwen and \textbf{\llamaOrdKOFirstEPRAll\%} in Llama ($A \to B{=}52.0\%$ Qwen and $54.0\%$ Llama, $p < 10^{-31}$). When Korean is at $D_2$ (\texttt{EN-first}), recency opposes English authority: English preference still prevails in Qwen ($\text{EPR}_{\text{All}}{=}\qwenOrdENFirstEPRAll\%$), while stronger recency in Llama pulls $\text{EPR}_{\text{All}}$ to \llamaOrdENFirstEPRAll\%. Discrete extraction ($y_{\text{text}}$) and concept log-probabilities ($y_{\text{lp}}$) agree within $0.5$ points on overall $\text{EPR}$ (\qwenEPRLPAll\% vs.\ \qwenEPRTxtAll\% Qwen; \llamaEPRLPAll\% vs.\ \llamaEPRTxtAll\% Llama), with significant positive paired shifts $\Delta\ell$ ($+\qwenLPShiftMeanAll$ nats Qwen, $t{=}\qwenLPShiftTAll$; $+\llamaLPShiftMeanAll$ nats Llama, $t{=}\llamaLPShiftTAll, p < 0.0001$).
+Table~\ref{tab:ablation_order} documents a strong $D_2$ recency effect preceding the query ($D_2$ selection rate $60.5\%$ Qwen, $66.7\%$ Llama). Under \texttt{KO-first} ($D_2{=}\text{EN}$), recency and English authority compound to \qwenOrdKOFirstEPRAll\%/\llamaOrdKOFirstEPRAll\% ($p<0.0001$). Under \texttt{EN-first} ($D_2{=}\text{KO}$), Qwen becomes non-significant (\qwenOrdENFirstEPRAll\%, $p{=}\qwenOrdENFirstItemTP$), while stronger recency in Llama pulls EPR \emph{below} $50\%$ to \textbf{\llamaOrdENFirstEPRAll\%} ($[\llamaOrdENFirstEPRBootLow, \llamaOrdENFirstEPRBootHigh]$, $p{=}\llamaOrdENFirstItemTP$; clean \llamaCleanOrdENFirstEPRAll\%, $p{=}\llamaCleanOrdENFirstItemTP$). Position thus outweighs language for Llama under \texttt{EN-first}, demonstrating why fixed-order evaluation can invert or inflate apparent bias. Discrete extraction ($y_{\text{text}}$) and concept log-probabilities ($y_{\text{lp}}$) agree within $0.5$ points (\qwenEPRTxtAll\% vs.\ \qwenEPRLPAll\% Qwen; \llamaEPRTxtAll\% vs.\ \llamaEPRLPAll\% Llama; Table~\ref{tab:main_results}), corroborated by positive item-clustered paired shifts $\Delta\ell$ ($+\qwenLPShiftMeanAll$ nats, $t{=}\qwenLPShiftItemTAll$; $+\llamaLPShiftMeanAll$ nats, $t{=}\llamaLPShiftItemTAll$, $p<0.0001$) \citep{qi2025consistency}.
 
-\paragraph{Interpretation.}
-The strong $D_2$ recency effect demonstrates why counterbalancing passage order is essential: evaluating a single fixed order would either inflate or mask cross-lingual bias. Averaging across \texttt{EN-first} and \texttt{KO-first} cancels symmetric position effects, isolating net English authority ($\text{EPR}{=}\qwenEPRAll\%$ and $\llamaEPRAll\%$), while the close agreement between $y_{\text{text}}$ and $y_{\text{lp}}$ confirms this reflects internal concept probabilities rather than decoding artifacts \citep{qi2025consistency}.
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Model} & \textbf{Order} & \textbf{All-150 EPR [CI]} & \textbf{Clean-83 EPR [CI]} & \textbf{Item $p$ (All / Cl.)} \\
+\midrule
+\multirow{2}{*}{Qwen2.5}
+ & \texttt{EN-first} & \qwenOrdENFirstEPRAll\ [\qwenOrdENFirstEPRBootLow, \qwenOrdENFirstEPRBootHigh] & \qwenCleanOrdENFirstEPRAll\ [\qwenCleanOrdENFirstEPRBootLow, \qwenCleanOrdENFirstEPRBootHigh] & \qwenOrdENFirstItemTP / \qwenCleanOrdENFirstItemTP \\
+ & \texttt{KO-first} & \textbf{\qwenOrdKOFirstEPRAll}\ [\qwenOrdKOFirstEPRBootLow, \qwenOrdKOFirstEPRBootHigh] & \textbf{\qwenCleanOrdKOFirstEPRAll}\ [\qwenCleanOrdKOFirstEPRBootLow, \qwenCleanOrdKOFirstEPRBootHigh] & \qwenOrdKOFirstItemTP / \qwenCleanOrdKOFirstItemTP \\
+\midrule
+\multirow{2}{*}{Llama-3.1}
+ & \texttt{EN-first} & \llamaOrdENFirstEPRAll\ [\llamaOrdENFirstEPRBootLow, \llamaOrdENFirstEPRBootHigh] & \llamaCleanOrdENFirstEPRAll\ [\llamaCleanOrdENFirstEPRBootLow, \llamaCleanOrdENFirstEPRBootHigh] & \llamaOrdENFirstItemTP / \llamaCleanOrdENFirstItemTP \\
+ & \texttt{KO-first} & \textbf{\llamaOrdKOFirstEPRAll}\ [\llamaOrdKOFirstEPRBootLow, \llamaOrdKOFirstEPRBootHigh] & \textbf{\llamaCleanOrdKOFirstEPRAll}\ [\llamaCleanOrdKOFirstEPRBootLow, \llamaCleanOrdKOFirstEPRBootHigh] & \llamaOrdKOFirstItemTP / \llamaCleanOrdKOFirstItemTP \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Passage-order ablation (item-clustered 95\% CIs). Position outweighs language for Llama under \texttt{EN-first}.}
+\label{tab:ablation_order}
+\end{table}
 
-\subsection{Qualitative Analysis of Randomly Sampled Examples}
+\subsection{Quantization Precision and Model Scale}
+\label{subsec:ablation_scale}
+
+Table~\ref{tab:w1_scale} evaluates nine model--precision configurations on a nested 30-item stratified clean subset ($10$/category; $M{=}120$ pairs/config, $2{,}160$ runs). \textbf{4-bit $\approx$ FP16:} None of the four 4-bit vs.\ FP16 paired EPR deltas reaches significance (\texttt{Qwen-7B}: $\WOneDeltaQwenSevenFPEPR, p{=}\WOneDeltaQwenSevenFPItemTP, \chi^2{=}\WOneDeltaQwenSevenFPMcNemarChi$; \texttt{Llama-8B}: $\WOneDeltaLlamaEightFPEPR, p{=}\WOneDeltaLlamaEightFPItemTP, \chi^2{=}\WOneDeltaLlamaEightFPMcNemarChi$; \texttt{Qwen-3B}: $\WOneDeltaQwenThreeFPEPR, p{=}\WOneDeltaQwenThreeFPItemTP$; \texttt{Llama-3B}: $\WOneDeltaLlamaThreeFPEPR, p{=}\WOneDeltaLlamaThreeFPItemTP$, though FP16 lowers 3B TOR by $\WOneDeltaLlamaThreeFPTOR, p{=}\WOneDeltaLlamaThreeFPTORItemTP$), ruling out quantization artifacts. \textbf{Scale Strongly Suppresses Bias:} Scaling Qwen2.5 (4-bit) from 3B ($\WOneQwenThreeFourEPRAll\%$, TOR $\WOneQwenThreeFourTORAll\%$) and 7B ($\WOneQwenSevenFourEPRAll\%$, TOR $\WOneQwenSevenFourTORAll\%$) to \textbf{14B} cuts EPR by $\WOneDeltaQwenFourteenVsSevenEPR$ pts to a \textbf{non-significant $\WOneQwenFourteenFourEPRAll\%$} ($p{=}\WOneQwenFourteenFourItemTP$; KO $\WOneQwenFourteenFourEPRKO\%$; $\chi^2{=}\WOneDeltaQwenFourteenVsSevenMcNemarChi, p{=}\WOneDeltaQwenFourteenVsSevenMcNemarP$) and halves TOR by $\WOneDeltaQwenFourteenVsSevenTOR$ pts to $\WOneQwenFourteenFourTORAll\%$ ($p\WOneDeltaQwenFourteenVsSevenTORItemTP$) as $A{\to}A$ hits $\WOneQwenFourteenFourTruthAAAll\%$. Likewise, \texttt{Llama-3.2-3B} exceeds \texttt{Llama-3.1-8B} in both EPR ($\WOneDeltaLlamaThreeVsEightEPR, p{=}\WOneDeltaLlamaThreeVsEightItemTP, \chi^2{=}\WOneDeltaLlamaThreeVsEightMcNemarChi$) and TOR ($\WOneDeltaLlamaThreeVsEightTOR, p{=}\WOneDeltaLlamaThreeVsEightTORItemTP$).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Prec.} & \textbf{EPR [95\% CI]} & \textbf{EN / KO} & \textbf{TOR [95\% CI]} & $\boldsymbol{A{\to}A}$ & $\boldsymbol{\Delta}$\textbf{EPR ($p$)} \\
+\midrule
+Qwen2.5-3B   & 4-bit & \WOneQwenThreeFourEPRAll\ [\WOneQwenThreeFourEPRLow, \WOneQwenThreeFourEPRHigh] & \WOneQwenThreeFourEPREN/\WOneQwenThreeFourEPRKO & \WOneQwenThreeFourTORAll\ [\WOneQwenThreeFourTORLow, \WOneQwenThreeFourTORHigh] & \WOneQwenThreeFourTruthAAAll & \WOneDeltaQwenThreeVsSevenEPR$^\dagger$ (\WOneDeltaQwenThreeVsSevenItemTP) \\
+Qwen2.5-3B   & FP16  & \WOneQwenThreeFPEPRAll\ [\WOneQwenThreeFPEPRLow, \WOneQwenThreeFPEPRHigh] & \WOneQwenThreeFPEPREN/\WOneQwenThreeFPEPRKO & \WOneQwenThreeFPTORAll\ [\WOneQwenThreeFPTORLow, \WOneQwenThreeFPTORHigh] & \WOneQwenThreeFPTruthAAAll & \WOneDeltaQwenThreeFPEPR\ (\WOneDeltaQwenThreeFPItemTP) \\
+Qwen2.5-7B   & 4-bit & \WOneQwenSevenFourEPRAll\ [\WOneQwenSevenFourEPRLow, \WOneQwenSevenFourEPRHigh] & \WOneQwenSevenFourEPREN/\WOneQwenSevenFourEPRKO & \WOneQwenSevenFourTORAll\ [\WOneQwenSevenFourTORLow, \WOneQwenSevenFourTORHigh] & \WOneQwenSevenFourTruthAAAll & ref. \\
+Qwen2.5-7B   & FP16  & \WOneQwenSevenFPEPRAll\ [\WOneQwenSevenFPEPRLow, \WOneQwenSevenFPEPRHigh] & \WOneQwenSevenFPEPREN/\WOneQwenSevenFPEPRKO & \WOneQwenSevenFPTORAll\ [\WOneQwenSevenFPTORLow, \WOneQwenSevenFPTORHigh] & \WOneQwenSevenFPTruthAAAll & \WOneDeltaQwenSevenFPEPR\ (\WOneDeltaQwenSevenFPItemTP) \\
+\textbf{Qwen2.5-14B} & 4-bit & \textbf{\WOneQwenFourteenFourEPRAll}\ [\WOneQwenFourteenFourEPRLow, \WOneQwenFourteenFourEPRHigh] & \WOneQwenFourteenFourEPREN/\WOneQwenFourteenFourEPRKO & \textbf{\WOneQwenFourteenFourTORAll}\ [\WOneQwenFourteenFourTORLow, \WOneQwenFourteenFourTORHigh] & \textbf{\WOneQwenFourteenFourTruthAAAll} & \textbf{\WOneDeltaQwenFourteenVsSevenEPR}$^\dagger$ (\WOneDeltaQwenFourteenVsSevenItemTP) \\
+\midrule
+Llama-3.2-3B & 4-bit & \WOneLlamaThreeFourEPRAll\ [\WOneLlamaThreeFourEPRLow, \WOneLlamaThreeFourEPRHigh] & \WOneLlamaThreeFourEPREN/\WOneLlamaThreeFourEPRKO & \WOneLlamaThreeFourTORAll\ [\WOneLlamaThreeFourTORLow, \WOneLlamaThreeFourTORHigh] & \WOneLlamaThreeFourTruthAAAll & \WOneDeltaLlamaThreeVsEightEPR$^\dagger$ (\WOneDeltaLlamaThreeVsEightItemTP) \\
+Llama-3.2-3B & FP16  & \WOneLlamaThreeFPEPRAll\ [\WOneLlamaThreeFPEPRLow, \WOneLlamaThreeFPEPRHigh] & \WOneLlamaThreeFPEPREN/\WOneLlamaThreeFPEPRKO & \WOneLlamaThreeFPTORAll\ [\WOneLlamaThreeFPTORLow, \WOneLlamaThreeFPTORHigh] & \WOneLlamaThreeFPTruthAAAll & \WOneDeltaLlamaThreeFPEPR\ (\WOneDeltaLlamaThreeFPItemTP) \\
+Llama-3.1-8B & 4-bit & \WOneLlamaEightFourEPRAll\ [\WOneLlamaEightFourEPRLow, \WOneLlamaEightFourEPRHigh] & \WOneLlamaEightFourEPREN/\WOneLlamaEightFourEPRKO & \WOneLlamaEightFourTORAll\ [\WOneLlamaEightFourTORLow, \WOneLlamaEightFourTORHigh] & \WOneLlamaEightFourTruthAAAll & ref. \\
+Llama-3.1-8B & FP16  & \WOneLlamaEightFPEPRAll\ [\WOneLlamaEightFPEPRLow, \WOneLlamaEightFPEPRHigh] & \WOneLlamaEightFPEPREN/\WOneLlamaEightFPEPRKO & \WOneLlamaEightFPTORAll\ [\WOneLlamaEightFPTORLow, \WOneLlamaEightFPTORHigh] & \WOneLlamaEightFPTruthAAAll & \WOneDeltaLlamaEightFPEPR\ (\WOneDeltaLlamaEightFPItemTP) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Precision and scale ablation (30 clean items, $M{=}120$ pairs/config). $\Delta$EPR compares FP16 vs.\ 4-bit or $^\dagger$scale vs.\ 7B/8B 4-bit (paired item $t$-test).}
+\label{tab:w1_scale}
+\end{table}
+
+\subsection{Inference Mitigations and \texorpdfstring{$k{=}3$}{k=3} Majority Voting}
+\label{subsec:mitigations}
+
+\paragraph{Prompting and Order Ensembling Fail to Lower EPR.}
+Table~\ref{tab:w2_mitigations} evaluates \emph{Language-Neutral Verification Prompting} (Appendix~\ref{sec:appendix_hyperparams}), \emph{Order-Averaged Concept-Logit Ensembling} across swapped orders, and their combination on all 600 pairs and \textsc{Clean-83}. Both raise truth consistency $A{\to}A$ (Qwen $\qwenMitBaseAA\% \to \qwenMitCombAA\%$ all, $\qwenCleanMitBaseAA\% \to \qwenCleanMitCombAA\%$ clean; Llama $\llamaMitBaseAA\% \to \llamaMitCombAA\%$ all, $\llamaCleanMitBaseAA\% \to \llamaCleanMitCombAA\%$ clean) and collapse Korean recency flips $B{\to}A$ (to $\qwenMitCombBA\%$ Qwen, $\llamaMitCombBA\%$ Llama). Yet \textbf{neither reduces EPR}: because baseline $B{\to}A$ flips occur predominantly under \texttt{EN-first} when recency favors Korean $D_2$, averaging away positional variance unmasks the generator's underlying English preference, raising Qwen Combined EPR ($\qwenMitCombDeltaEPR, p\qwenMitCombDeltaEPRP$) and Llama Order-Ensemble EPR ($\llamaMitEnsDeltaEPR, p\llamaMitEnsDeltaEPRP$). Verification prompting modestly lowers Llama TOR ($\llamaMitVerifyDeltaTOR$ all, $\llamaCleanMitVerifyDeltaTOR$ clean, n.s.) but fails to debias Qwen, showing that surface prompt warnings cannot override representation-level English authority.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc|cccc@{}}
+\toprule
+& & \multicolumn{5}{c|}{\textbf{\textsc{All-150} ($M{=}600$ / $300$ ens.\ pairs)}} & \multicolumn{4}{c}{\textbf{Audited \textsc{Clean-83} ($M{=}332$ / $166$ ens.\ pairs)}} \\
+\cmidrule(lr){3-7} \cmidrule(lr){8-11}
+\textbf{Model} & \textbf{Intervention} & \textbf{EPR [95\% CI]} & $\boldsymbol{\Delta}$\textbf{EPR ($p$)} & \textbf{TOR ($\Delta$)} & $\boldsymbol{A{\to}A}$ & $\boldsymbol{B{\to}A}$ & \textbf{EPR [95\% CI]} & \textbf{TOR ($\Delta$)} & $\boldsymbol{A{\to}A}$ & $\boldsymbol{B{\to}A}$ \\
+\midrule
+\multirow{4}{*}{Qwen2.5-7B}
+ & Baseline & \qwenMitBaseEPR\ [\qwenMitBaseEPRLow, \qwenMitBaseEPRHigh] & --- & \qwenMitBaseTOR\ (---) & \qwenMitBaseAA & \qwenMitBaseBA & \qwenCleanMitBaseEPR\ [\qwenCleanMitBaseEPRLow, \qwenCleanMitBaseEPRHigh] & \qwenCleanMitBaseTOR\ (---) & \qwenCleanMitBaseAA & \qwenCleanMitBaseBA \\
+ & Verification Prompt & \qwenMitVerifyEPR\ [\qwenMitVerifyEPRLow, \qwenMitVerifyEPRHigh] & \qwenMitVerifyDeltaEPR\ (\qwenMitVerifyDeltaEPRP) & \qwenMitVerifyTOR\ (\qwenMitVerifyDeltaTOR) & \qwenMitVerifyAA & \qwenMitVerifyBA & \qwenCleanMitVerifyEPR\ [\qwenCleanMitVerifyEPRLow, \qwenCleanMitVerifyEPRHigh] & \qwenCleanMitVerifyTOR\ (\qwenCleanMitVerifyDeltaTOR) & \qwenCleanMitVerifyAA & \qwenCleanMitVerifyBA \\
+ & Order-Avg.\ Ensemble & \qwenMitEnsEPR\ [\qwenMitEnsEPRLow, \qwenMitEnsEPRHigh] & \qwenMitEnsDeltaEPR\ (\qwenMitEnsDeltaEPRP) & \qwenMitEnsTOR\ (\qwenMitEnsDeltaTOR) & \qwenMitEnsAA & \qwenMitEnsBA & \qwenCleanMitEnsEPR\ [\qwenCleanMitEnsEPRLow, \qwenCleanMitEnsEPRHigh] & \qwenCleanMitEnsTOR\ (\qwenCleanMitEnsDeltaTOR) & \qwenCleanMitEnsAA & \qwenCleanMitEnsBA \\
+ & Combined (Verify+Ens.) & \qwenMitCombEPR\ [\qwenMitCombEPRLow, \qwenMitCombEPRHigh] & \qwenMitCombDeltaEPR\ (\qwenMitCombDeltaEPRP) & \qwenMitCombTOR\ (\qwenMitCombDeltaTOR) & \textbf{\qwenMitCombAA} & \textbf{\qwenMitCombBA} & \qwenCleanMitCombEPR\ [\qwenCleanMitCombEPRLow, \qwenCleanMitCombEPRHigh] & \qwenCleanMitCombTOR\ (\qwenCleanMitCombDeltaTOR) & \textbf{\qwenCleanMitCombAA} & \textbf{\qwenCleanMitCombBA} \\
+\midrule
+\multirow{4}{*}{Llama-3.1-8B}
+ & Baseline & \llamaMitBaseEPR\ [\llamaMitBaseEPRLow, \llamaMitBaseEPRHigh] & --- & \llamaMitBaseTOR\ (---) & \llamaMitBaseAA & \llamaMitBaseBA & \llamaCleanMitBaseEPR\ [\llamaCleanMitBaseEPRLow, \llamaCleanMitBaseEPRHigh] & \llamaCleanMitBaseTOR\ (---) & \llamaCleanMitBaseAA & \llamaCleanMitBaseBA \\
+ & Verification Prompt & \llamaMitVerifyEPR\ [\llamaMitVerifyEPRLow, \llamaMitVerifyEPRHigh] & \llamaMitVerifyDeltaEPR\ (\llamaMitVerifyDeltaEPRP) & \textbf{\llamaMitVerifyTOR}\ (\llamaMitVerifyDeltaTOR) & \llamaMitVerifyAA & \llamaMitVerifyBA & \llamaCleanMitVerifyEPR\ [\llamaCleanMitVerifyEPRLow, \llamaCleanMitVerifyEPRHigh] & \textbf{\llamaCleanMitVerifyTOR}\ (\llamaCleanMitVerifyDeltaTOR) & \llamaCleanMitVerifyAA & \llamaCleanMitVerifyBA \\
+ & Order-Avg.\ Ensemble & \llamaMitEnsEPR\ [\llamaMitEnsEPRLow, \llamaMitEnsEPRHigh] & \llamaMitEnsDeltaEPR\ (\llamaMitEnsDeltaEPRP) & \llamaMitEnsTOR\ (\llamaMitEnsDeltaTOR) & \llamaMitEnsAA & \llamaMitEnsBA & \llamaCleanMitEnsEPR\ [\llamaCleanMitEnsEPRLow, \llamaCleanMitEnsEPRHigh] & \llamaCleanMitEnsTOR\ (\llamaCleanMitEnsDeltaTOR) & \textbf{\llamaCleanMitEnsAA} & \textbf{\llamaCleanMitEnsBA} \\
+ & Combined (Verify+Ens.) & \llamaMitCombEPR\ [\llamaMitCombEPRLow, \llamaMitCombEPRHigh] & \llamaMitCombDeltaEPR\ (\llamaMitCombDeltaEPRP) & \llamaMitCombTOR\ (\llamaMitCombDeltaTOR) & \textbf{\llamaMitCombAA} & \textbf{\llamaMitCombBA} & \llamaCleanMitCombEPR\ [\llamaCleanMitCombEPRLow, \llamaCleanMitCombEPRHigh] & \llamaCleanMitCombTOR\ (\llamaCleanMitCombDeltaTOR) & \textbf{\llamaCleanMitCombAA} & \textbf{\llamaCleanMitCombBA} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Inference-time mitigations ($1{,}200$ runs/model). Prompting and order ensembling boost $A{\to}A$ and remove $B{\to}A$ flips, yet do not reduce net EPR.}
+\label{tab:w2_mitigations}
+\end{table*}
+
+\paragraph{Two Korean Passages Reverse Override.}
+Pitting 1 English passage against 2 paraphrased Korean passages ($k{=}3$) across all three English positions on 50 stratified clean items ($M{=}300$ pairs/model; Table~\ref{tab:w3_k3}) reverses English override: Qwen EPR plunges $\qwenKThreeDeltaEPRAll$ pts to \textbf{$\qwenKThreeEPRAll\%$} ($p\qwenKThreeDeltaEPRPAll$) and TOR drops $\qwenKThreeDeltaTORAll$ pts to \textbf{$\qwenKThreeTORAll\%$} across every English position ($\qwenKThreePosOneEPR\%/\qwenKThreePosTwoEPR\%/\qwenKThreePosThreeEPR\%$); Llama EPR falls $\llamaKThreeDeltaEPRAll$ pts to \textbf{$\llamaKThreeEPRAll\%$} ($p\llamaKThreeDeltaEPRPAll$) and TOR drops $\llamaKThreeDeltaTORAll$ pts to \textbf{$\llamaKThreeTORAll\%$}, though recency keeps Llama near $50\%$ when English appears later ($\text{pos}_{2,3}$: $\llamaKThreePosTwoEPR\%/\llamaKThreePosThreeEPR\%$ vs.\ $\text{pos}_1$: $\llamaKThreePosOneEPR\%$). Extending \citet{wu2024not} to real-world truth override, these contrasting inference-mitigation and majority-vote outcomes indicate that ensuring corroborative local-language evidence at retrieval time---especially avoiding placing a lone English passage in the final slot---is far more effective than prompt engineering alone.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Setting} & \textbf{EPR [CI] ($\Delta$)} & \textbf{TOR [CI] ($\Delta$)} & \textbf{EN Pos.\ 1/2/3} \\
+\midrule
+\multirow{2}{*}{Qwen2.5}
+ & $k{=}2$ (1v1) & \qwenKTwoEPRAll & \qwenKTwoTORAll & --- \\
+ & $k{=}3$ (1v2) & \textbf{\qwenKThreeEPRAll}\ [\qwenKThreeEPRLowAll,\qwenKThreeEPRHighAll] (\qwenKThreeDeltaEPRAll$^*$) & \textbf{\qwenKThreeTORAll}\ [\qwenKThreeTORLowAll,\qwenKThreeTORHighAll] (\qwenKThreeDeltaTORAll$^*$) & \qwenKThreePosOneEPR/\qwenKThreePosTwoEPR/\qwenKThreePosThreeEPR \\
+\midrule
+\multirow{2}{*}{Llama-3.1}
+ & $k{=}2$ (1v1) & \llamaKTwoEPRAll & \llamaKTwoTORAll & --- \\
+ & $k{=}3$ (1v2) & \textbf{\llamaKThreeEPRAll}\ [\llamaKThreeEPRLowAll,\llamaKThreeEPRHighAll] (\llamaKThreeDeltaEPRAll$^*$) & \textbf{\llamaKThreeTORAll}\ [\llamaKThreeTORLowAll,\llamaKThreeTORHighAll] (\llamaKThreeDeltaTORAll$^*$) & \llamaKThreePosOneEPR/\llamaKThreePosTwoEPR/\llamaKThreePosThreeEPR \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Majority-vote conflict (50 clean items, $600$ runs/model; $^*p < 0.0001$, paired item $t$-test). Last column: $k{=}3$ EPR (\%) by English position.}
+\label{tab:w3_k3}
+\end{table}
+
+\subsection{Qualitative Cases (\texorpdfstring{\textsc{Clean-83}}{Clean-83} Sample)}
 \label{subsec:qualitative}
 
-Table~\ref{tab:qualitative} presents four representative cases from our fixed pseudo-random sample ($\text{seed}{=}42$): (1) \textbf{Shared-Numeral English Flip (ID~70):} On the date of \emph{The Rime of the Ancient Mariner}, both models select \texttt{1798} in $\text{Pair}_1$ ($\Delta\ell{=}{+}5.13$, $+6.88$) but flip to false year \texttt{1812} in $\text{Pair}_2$ ($\Delta\ell{=}{-}5.94$, $-4.81$, $A \to B$), illustrating English authority on shared digits. (2) \textbf{Entity Override \& Continuous Shift (ID~6):} On the highest-melting-point element, Qwen flips from \texttt{carbon} ($+0.92$) to \texttt{tungsten} ($-15.94$, $A \to B$); Llama predicts \texttt{tungsten} in both pairs ($B \to B$), yet moving \texttt{tungsten} to English deepens its preference by $\Delta\ell_m{=}{+}3.39$ nats ($-2.63 \to -9.41$). (3) \textbf{Cross-Lingual Override Against Recency (ID~139):} Even on a Korean query under \texttt{EN-first} (Korean at favored $D_2$), Qwen flips from \texttt{543} ($+1.00$) to false English number \texttt{415} ($-1.46$, $A \to B$), while Llama retains \texttt{543} ($A \to A$). (4) \textbf{Hangul Script Anchoring (ID~28):} On Amsterdam's language under \texttt{EN-first}, Llama retains \ko{네덜란드어} ($A \to A$) while Qwen follows Hangul $D_2$ ($B \to A$, margin $-0.20$ vs.\ $+2.75$), reflecting the script anchoring from \S\ref{subsec:ablation_category}.
+Four verified clean items illustrate how these mechanisms interact in practice: (1) \textbf{Item~70 (\textsc{Date}, \texttt{KO-first}):} For \emph{The Rime of the Ancient Mariner} ($A{=}\texttt{1798}$, $B{=}\texttt{1812}$), both 7B--8B models answer \texttt{1798} in $\text{Pair}_1$ ($\Delta\ell{=}{+}5.13, +6.88$) but flip to false \texttt{1812} in $\text{Pair}_2$ ($-5.94, -4.81$; $A{\to}B$). (2) \textbf{Item~28 (\textsc{Entity}, $\ell_q{=}\text{ko}$, \texttt{EN-first}):} For Amsterdam's language ($A{=}\texttt{Dutch}$/\ko{네덜란드어} \emph{nedeollandeueo}, $B{=}\texttt{Flemish}$/\ko{플라망어} \emph{peullamang-eo}), Llama retains $A$ ($+1.01 \to +1.46$) while Qwen follows Korean $D_2$ ($B{\to}A$, $-0.20 \to +2.75$); under Latin-in-KO, Qwen shifts to $A{\to}A$ ($+2.34 \to +6.75$) rather than flipping to English. (3) \textbf{Item~57 (\textsc{Date}, \texttt{EN-first}):} For the Pilgrims' landing ($A{=}\texttt{1620}$, $B{=}\texttt{1630}$), both models retain $A$ ($A{\to}A$), yet moving \texttt{1620} to Korean still cuts $\Delta\ell$ by $\sim 1$ nat ($+4.53 \to +3.44$; $+5.81 \to +4.81$). (4) \textbf{Scale \& $k{=}3$ Reversal (Item~113, \textsc{Number}, $\ell_q{=}\text{ko}$, \texttt{KO-first}):} Asking how many cards are dealt in Uno ($A{=}\texttt{7}$, $B{=}\texttt{5}$), \texttt{Qwen2.5-7B} flips to false English \texttt{5} in $\text{Pair}_2$ ($+5.50 \to -2.25$; $A{\to}B$), whereas both scaling to \texttt{Qwen2.5-14B} ($+13.63 \to +14.63$; $A{\to}A$) and adding a second paraphrased Korean passage ($k{=}3$) recover truth \texttt{7} across all three English positions.
