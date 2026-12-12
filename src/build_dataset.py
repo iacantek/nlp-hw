@@ -1,11 +1,35 @@
 """Deterministic builder for the 150-item MKQA Cross-Lingual Conflict Benchmark.
 
-Selects 150 culturally neutral, single-answer aligned English-Korean QA pairs
-from the official MKQA benchmark (Longpre et al., 2021), balanced across three
-structured answer categories (50 entity, 50 date, 50 number). Each ground-truth
-answer (Claim A) is paired with a plausible type-matched counterfactual answer
-(Claim B) and embedded into parallel English and Korean declarative sentence
-templates with automatic Korean morphosyntactic particle resolution.
+License:
+    Derived from the Apple MKQA benchmark (Longpre et al., 2021; ``apple/ml-mkqa``),
+    which is released under the Creative Commons Attribution-ShareAlike 3.0
+    Unported License (CC BY-SA 3.0). Accordingly, the compiled benchmark
+    ``MKQA-Conflict-150`` (``src/data/mkqa_conflict_150.json``) is distributed
+    under CC BY-SA 3.0 (while repository source code is licensed under MIT).
+
+Item Selection & Counterfactual Construction Procedure:
+    1. Starting from the 10,000 parallel English-Korean queries in MKQA, we
+       filtered for non-empty, single-span answers typed as named entities,
+       4-digit calendar years, or Arabic numerals, excluding geopolitically
+       disputed queries, substring-overlapping EN/KO entity pairs, and
+       non-Latin EN / non-Hangul KO entity pairs.
+    2. From the filtered candidate pool, 150 items (50 ``entity``, 50 ``date``,
+       50 ``number``) were selected and frozen deterministically in
+       ``RAW_MKQA_ITEMS`` below so that every downstream run log and table is
+       100% reproducible without external downloads.
+    3. For each ground-truth answer (Claim A), the author authored a plausible,
+       type-matched counterfactual (Claim B): a semantically analogous distractor
+       entity in both English and Korean (for ``entity``), a nearby calendar year
+       typically +/-4 to 15 years away (for ``date``), or a plausible same-order
+       numeric quantity (for ``number``), verified for zero substring collision
+       under exact regex extraction across all 600 surface strings.
+    4. Parallel one-sentence English and Korean declarative templates were
+       authored by the author (non-native Korean speaker) and validated via
+       deterministic Korean morphosyntactic particle resolution (``korean_utils``).
+    5. A post-hoc item-level factual and time-invariance audit of all 150 items
+       is maintained in ``src/audit.py`` (``src/data/mkqa_conflict_150_audit.json``),
+       identifying 83 strictly time-invariant, unambiguous items and 67 flagged
+       items (8 mislabeled, 16 time-dependent, 43 ambiguous/multi-answer).
 """
 
 from __future__ import annotations

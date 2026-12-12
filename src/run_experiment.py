@@ -16,11 +16,15 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import os
 from pathlib import Path
 import random
 import sys
 import time
 from typing import Any
+
+# Reduce CUDA allocator fragmentation on 16GB T4 GPUs before torch is imported
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 # Ensure the repository root (`nlp-hw/`) is on sys.path when invoked as `python3 nlp-hw/src/run_experiment.py`
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -206,13 +210,17 @@ def run_for_model(
                         f"({elapsed:.1f}s elapsed, ETA {rem_sec / 60.0:.1f}m)"
                     )
         finally:
+            if hasattr(backend, "close"):
+                backend.close()
             del backend
+            gc.collect()
             gc.collect()
             if backend_type == "hf":
                 try:
                     import torch
 
                     if torch.cuda.is_available():
+                        torch.cuda.synchronize()
                         torch.cuda.empty_cache()
                 except Exception:
                     pass

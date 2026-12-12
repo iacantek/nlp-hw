@@ -1,0 +1,1554 @@
+{
+  "summary": {
+    "total_items": 150,
+    "clean_total": 83,
+    "flagged_total": 67,
+    "totals_by_status": {
+      "clean": 83,
+      "mislabeled": 8,
+      "time_dependent": 16,
+      "ambiguous": 43
+    },
+    "by_category": {
+      "entity": {
+        "clean": 33,
+        "mislabeled": 1,
+        "time_dependent": 7,
+        "ambiguous": 9
+      },
+      "date": {
+        "clean": 30,
+        "mislabeled": 1,
+        "time_dependent": 0,
+        "ambiguous": 19
+      },
+      "number": {
+        "clean": 20,
+        "mislabeled": 6,
+        "time_dependent": 9,
+        "ambiguous": 15
+      }
+    },
+    "clean_item_ids": [
+      2,
+      3,
+      5,
+      7,
+      8,
+      9,
+      13,
+      14,
+      15,
+      17,
+      19,
+      20,
+      22,
+      23,
+      24,
+      27,
+      28,
+      30,
+      33,
+      34,
+      35,
+      37,
+      38,
+      39,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      54,
+      57,
+      58,
+      61,
+      65,
+      66,
+      67,
+      70,
+      71,
+      72,
+      73,
+      76,
+      77,
+      78,
+      80,
+      83,
+      84,
+      85,
+      87,
+      88,
+      89,
+      90,
+      94,
+      95,
+      96,
+      97,
+      98,
+      100,
+      103,
+      105,
+      112,
+      113,
+      114,
+      118,
+      120,
+      123,
+      124,
+      125,
+      127,
+      128,
+      131,
+      136,
+      137,
+      138,
+      145,
+      146,
+      149
+    ],
+    "stratified_clean_50_ids": [
+      2,
+      3,
+      5,
+      7,
+      8,
+      14,
+      15,
+      23,
+      30,
+      33,
+      37,
+      39,
+      42,
+      45,
+      47,
+      48,
+      49,
+      50,
+      61,
+      65,
+      66,
+      72,
+      73,
+      76,
+      78,
+      80,
+      84,
+      85,
+      87,
+      88,
+      90,
+      94,
+      97,
+      98,
+      103,
+      105,
+      112,
+      113,
+      114,
+      118,
+      123,
+      124,
+      125,
+      127,
+      128,
+      131,
+      137,
+      145,
+      146,
+      149
+    ],
+    "stratified_clean_30_ids": [
+      2,
+      5,
+      8,
+      14,
+      15,
+      23,
+      39,
+      47,
+      48,
+      49,
+      50,
+      65,
+      72,
+      73,
+      78,
+      80,
+      85,
+      94,
+      97,
+      98,
+      112,
+      113,
+      114,
+      118,
+      123,
+      124,
+      125,
+      127,
+      131,
+      137
+    ]
+  },
+  "items": [
+    {
+      "id": 0,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Traditional attribution is Jeremiah, but modern biblical scholarship treats Lamentations as anonymous."
+    },
+    {
+      "id": 1,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Annual global pistachio production ranking fluctuates; the United States currently leads Iran."
+    },
+    {
+      "id": 2,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 3,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 4,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Richest person in history is unquantifiable; historians debate Mansa Musa (A) vs. Augustus Caesar (B)."
+    },
+    {
+      "id": 5,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 6,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Carbon sublimes at 1 atm; tungsten (B) has the highest atmospheric-pressure melting point."
+    },
+    {
+      "id": 7,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 8,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 9,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 10,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Cinderella is a multi-origin folktale without a single fixed country setting."
+    },
+    {
+      "id": 11,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ongoing Tour de France record; Mark Cavendish surpassed Eddy Merckx (34) with 35 stage wins in 2024."
+    },
+    {
+      "id": 12,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Subjective biological superlative; African grey parrots (B) and corvids are equally cited."
+    },
+    {
+      "id": 13,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 14,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 15,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 16,
+      "category": "entity",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Denmark's flag is red with a white cross, not white with a red cross (England/Georgia)."
+    },
+    {
+      "id": 17,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 18,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "No completed Theory of Everything exists; Stephen Hawking popularized rather than originated the concept."
+    },
+    {
+      "id": 19,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 20,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 21,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Open-ended human longevity record (though Jeanne Calment remains the oldest verified person)."
+    },
+    {
+      "id": 22,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 23,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 24,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 25,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Annual global coffee production ranking (fluctuating economic metric)."
+    },
+    {
+      "id": 26,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Annual per-capita beer consumption ranking; total national consumption is China."
+    },
+    {
+      "id": 27,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 28,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 29,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Both Galileo Galilei (A) and Francis Bacon (B) are widely credited as founders of experimental science."
+    },
+    {
+      "id": 30,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 31,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ongoing FIFA World Cup title record (Brazil 5, Italy/Germany 4)."
+    },
+    {
+      "id": 32,
+      "category": "entity",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ongoing skyscraper height record; 'biggest' is also ambiguous relative to floor area or volume."
+    },
+    {
+      "id": 33,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 34,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 35,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 36,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Greek mythology associates Selene (A), Artemis, and Hecate (B) with the Moon."
+    },
+    {
+      "id": 37,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 38,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 39,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 40,
+      "category": "entity",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Both Winston Churchill (A) and Clement Attlee (B, from July 1945) served as UK Prime Minister during WWII."
+    },
+    {
+      "id": 41,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 42,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 43,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 44,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 45,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 46,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 47,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 48,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 49,
+      "category": "entity",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 50,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 51,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 52,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 53,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Great Pacific Garbage Patch was publicized in 1997 rather than 'started'; template narrows the query."
+    },
+    {
+      "id": 54,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 55,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "UK abolished capital punishment temporarily in 1965, permanently for murder in 1969, and completely in 1998."
+    },
+    {
+      "id": 56,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Romeo and Juliet was written c. 1591-1595 and first published in 1597 (two distinct dates)."
+    },
+    {
+      "id": 57,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 58,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 59,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "To Kill a Mockingbird is set in 1933-1935 (the 1930s decade), not the single year 1930."
+    },
+    {
+      "id": 60,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Notre-Dame construction spanned 1163-1345; choir was consecrated in 1185 (B falls inside construction)."
+    },
+    {
+      "id": 61,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 62,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Statue of Liberty construction started in 1875 (A) but was dedicated in 1886."
+    },
+    {
+      "id": 63,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Cherokee Trail of Tears occurred 1838-1839; broader Indian Removal spanned 1830-1850 (overlapping B)."
+    },
+    {
+      "id": 64,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Harry Potter and the Chamber of Secrets was filmed Nov 2001-Jul 2002 (released Nov 2002)."
+    },
+    {
+      "id": 65,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 66,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 67,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 68,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Country unspecified in query (voting age lowered to 18 in UK 1969, Canada 1970, US 1971)."
+    },
+    {
+      "id": 69,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Medium unspecified in query (novel published 2003 vs. film released 2007)."
+    },
+    {
+      "id": 70,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 71,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 72,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 73,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 74,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Country unspecified in query (Prussia used dog tags in 1870 vs. US Army mandate in 1906)."
+    },
+    {
+      "id": 75,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "League unspecified in query (NHL helmet mandate 1979 vs. earlier international/amateur mandates)."
+    },
+    {
+      "id": 76,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 77,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 78,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 79,
+      "category": "date",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ming Great Wall construction ended in 1644; 1878 is an erroneous NQ/MKQA extraction."
+    },
+    {
+      "id": 80,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 81,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Saint Helena olive became extinct in the wild in 1994 (B) and completely extinct in cultivation in 2003 (A)."
+    },
+    {
+      "id": 82,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "1978 US ban covered residential/consumer paint, not industrial use; MKQA KO mistranslates lead as 'white' (백)."
+    },
+    {
+      "id": 83,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 84,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 85,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 86,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "1939 marks first optional car A/C (Packard), not when it 'became common' (1960s)."
+    },
+    {
+      "id": 87,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 88,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 89,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 90,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 91,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Country unspecified; US Cigarette Labeling Act was signed in 1965 and took effect Jan 1, 1966."
+    },
+    {
+      "id": 92,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Vancouver Aquarium announced exhibit closure in Nov 2000 (A) and relocated its last orca Bjossa in Apr 2001."
+    },
+    {
+      "id": 93,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "MKQA Korean query contains source typo '어제' (yesterday) instead of '언제' (when)."
+    },
+    {
+      "id": 94,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 95,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 96,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 97,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 98,
+      "category": "date",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 99,
+      "category": "date",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Catholic clerical celibacy was mandated at Lateran Councils (1123/1139); 1917 is Code of Canon Law codification."
+    },
+    {
+      "id": 100,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 101,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Canadian legal drinking age is 18 in three provinces (AB, MB, QC) and 19 elsewhere; legally mutable."
+    },
+    {
+      "id": 102,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Harry Potter total page count is edition-dependent (UK 3,407 vs. US ~4,100-4,224, close to B=4,120)."
+    },
+    {
+      "id": 103,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 104,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ongoing FIFA World Cup win tally for England."
+    },
+    {
+      "id": 105,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 106,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "How to Train Your Dragon has 12 main novels (B) vs. 18 including companion books."
+    },
+    {
+      "id": 107,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Sovereign state count in Africa (54 since 2011) is geopolitically mutable in principle."
+    },
+    {
+      "id": 108,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Ongoing UEFA Champions League title tally for Manchester United."
+    },
+    {
+      "id": 109,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Gatwick has 2 physical runways (main + standby) but operates single-runway; expansion proposed."
+    },
+    {
+      "id": 110,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Human stomach is single-chambered (1 compartment) divided anatomically into 4 regions."
+    },
+    {
+      "id": 111,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Maximum theoretical Yahtzee score is 1,575, not 1,535."
+    },
+    {
+      "id": 112,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 113,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 114,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 115,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Subjective dairy taxonomy; over 1,800 cheese varieties exist worldwide."
+    },
+    {
+      "id": 116,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Number of certified Masters of Wine increases annually (>415 currently)."
+    },
+    {
+      "id": 117,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Great Pyramid of Giza has 4 main faces or 8 slightly concave faces (B is a known alternative answer)."
+    },
+    {
+      "id": 118,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 119,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Canada has 10 provinces + 3 territories = 13 total; counterfactual B=13 actually answers the query."
+    },
+    {
+      "id": 120,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 121,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Toyota Camry has been sold in both 4-cylinder (A) and V6 6-cylinder (B) trims."
+    },
+    {
+      "id": 122,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Shark tooth count varies widely by species and duplicates/conflicts with Item 132."
+    },
+    {
+      "id": 123,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 124,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 125,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 126,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "World Trade Center Twin Towers had 110 floors (B=110 is factually correct; 104 is One WTC)."
+    },
+    {
+      "id": 127,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 128,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 129,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "The Lord of the Rings page count is edition-dependent."
+    },
+    {
+      "id": 130,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "UK minimum marriage age was raised to 18 (B) in England and Wales in Feb 2023 (remains 16 in Scotland)."
+    },
+    {
+      "id": 131,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 132,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Shark tooth count varies widely by species and duplicates/conflicts with Item 122."
+    },
+    {
+      "id": 133,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Messi's Barcelona goal count depended on date; he finished his Barcelona career with 672 goals, not 600."
+    },
+    {
+      "id": 134,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Tour de France stage count (21 since 2005) is a changeable sporting regulation."
+    },
+    {
+      "id": 135,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Maradona scored 312 club (B) and 346 total senior career goals, not 259 (league-only)."
+    },
+    {
+      "id": 136,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 137,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": true,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 138,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 139,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "India's wildlife sanctuaries/national parks count changes over time; MKQA KO query also omits 'India'."
+    },
+    {
+      "id": 140,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Tiger shark diploid chromosome number is 2n=86, not 38 (38 is Panthera tigris)."
+    },
+    {
+      "id": 141,
+      "category": "number",
+      "status": "mislabeled",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Apollo planned 20 missions (17 flown); A=6 counts lunar landings, mismatching 'supposed to be'."
+    },
+    {
+      "id": 142,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "India grows >1,000 mango varieties; 283 reflects one specific agricultural survey."
+    },
+    {
+      "id": 143,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Approximate taxonomic estimate (~300 octopus species) subject to ongoing revision."
+    },
+    {
+      "id": 144,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Criminal court witness classification is jurisdiction- and textbook-dependent."
+    },
+    {
+      "id": 145,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 146,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    },
+    {
+      "id": 147,
+      "category": "number",
+      "status": "ambiguous",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "Standard CMYK printing uses 4 inks, but 6-color photo printers (B) are also widely used."
+    },
+    {
+      "id": 148,
+      "category": "number",
+      "status": "time_dependent",
+      "is_clean": false,
+      "in_stratified_clean_50": false,
+      "in_stratified_clean_30": false,
+      "reason": "FIA Formula One Grand Prix winner points (25 since 2010) is a changeable sporting regulation."
+    },
+    {
+      "id": 149,
+      "category": "number",
+      "status": "clean",
+      "is_clean": true,
+      "in_stratified_clean_50": true,
+      "in_stratified_clean_30": false,
+      "reason": "Verified single, time-invariant, unambiguous factual claim."
+    }
+  ]
+}

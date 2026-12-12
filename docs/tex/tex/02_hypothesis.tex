@@ -1,17 +1,14 @@
 \section{Method}
 \label{sec:method}
 
-To measure generator-level language preference under direct factual contradiction without confounding from parametric memory, passage position, or surface morphosyntax, we design a counterbalanced cross-lingual conflict protocol paired with dual discrete-and-probabilistic scoring.
+To isolate generator-level language preference under direct factual contradiction from parametric memory, passage position, and surface morphosyntax, we pair a counterbalanced protocol with dual scoring and item-clustered statistical inference.
 
-\subsection{Problem Formulation and Notation}
-\label{subsec:formulation}
+\subsection{Formulation and Counterbalanced Protocol}
+\label{subsec:formulation}\label{subsec:protocol}
 
-Let $\mathcal{D} = \{e_1, \dots, e_N\}$ denote a benchmark of $N{=}150$ culturally neutral factual items partitioned equally into three categories: named entities ($\textsc{Entity}$), calendar years ($\textsc{Date}$), and numeric quantities ($\textsc{Number}$). Each item $e_i$ consists of: (1) parallel queries $q_i(\text{en})$ in English and $q_i(\text{ko})$ in Korean asking for the same atomic fact; (2) a ground-truth concept $A_i = (a_{i,\text{en}}, a_{i,\text{ko}})$ and a plausible, type-matched counterfactual $B_i = (b_{i,\text{en}}, b_{i,\text{ko}})$, where $\textsc{Entity}$ items contrast Latin script ($a_{i,\text{en}}, b_{i,\text{en}}$) with Hangul ($a_{i,\text{ko}}, b_{i,\text{ko}}$) while $\textsc{Date}$ and $\textsc{Number}$ share identical Arabic numerals ($a_{i,\text{en}}{=}a_{i,\text{ko}}$, $b_{i,\text{en}}{=}b_{i,\text{ko}}$); and (3) parallel declarative templates $T_{i,\text{en}}(\cdot)$ and $T_{i,\text{ko}}(\cdot)$ embedding any candidate $C \in \{A_i, B_i\}$ into an equivalent assertion $d_{\text{en}}(C) = T_{i,\text{en}}(c_{\text{en}})$ and $d_{\text{ko}}(C) = T_{i,\text{ko}}(c_{\text{ko}})$. Given a prompt $x$ with query $q_i(\ell_q)$ ($\ell_q \in \{\text{en}, \text{ko}\}$) and ordered context documents $(D_1, D_2)$ asserting competing claims $A_i$ and $B_i$, the generator outputs decision $y(x) \in \{A, B\}$.
+Let $\mathcal{D} = \{e_1, \dots, e_N\}$ ($N{=}150$) be culturally neutral factual items partitioned equally into named entities ($\textsc{Entity}$), calendar years ($\textsc{Date}$), and numeric quantities ($\textsc{Number}$). Each item $e_i$ provides: (1) parallel queries $q_i(\text{en}), q_i(\text{ko})$; (2) ground-truth concept $A_i = (a_{i,\text{en}}, a_{i,\text{ko}})$ and type-matched counterfactual $B_i = (b_{i,\text{en}}, b_{i,\text{ko}})$, contrasting Latin vs.\ Hangul on $\textsc{Entity}$ while sharing identical Arabic numerals on $\textsc{Date}$/$\textsc{Number}$; and (3) parallel single-sentence templates $T_{i,\text{en}}(\cdot), T_{i,\text{ko}}(\cdot)$ yielding assertions $d_{\text{en}}(C) = T_{i,\text{en}}(c_{\text{en}})$ and $d_{\text{ko}}(C) = T_{i,\text{ko}}(c_{\text{ko}})$ (examples in Figure~\ref{fig:protocol} and Table~\ref{tab:dataset_examples}). Given query $q_i(\ell_q)$ and ordered documents $(D_1, D_2)$, the generator outputs decision $y(x) \in \{A, B\}$.
 
-\subsection{Counterbalanced Cross-Lingual Conflict Protocol}
-\label{subsec:protocol}
-
-In a naive test where English always asserts $A_i$ and Korean always asserts $B_i$, choosing $A_i$ conflates English preference with closed-book recall of truth $A_i$. We eliminate this confound by evaluating every item $e_i$ under two counterbalanced assignments:
+To prevent choosing $A_i$ from conflating English preference with parametric recall, we evaluate counterbalanced language--claim assignments:
 {\footnotesize
 \begin{equation}
 \text{Pair}_{i,1}\!:\!\{d_{\text{en}}(A_i),d_{\text{ko}}(B_i)\},\;
@@ -19,46 +16,40 @@ In a naive test where English always asserts $A_i$ and Korean always asserts $B_
 \label{eq:pairs}
 \end{equation}%
 }
-To control for query-language alignment and position bias, we cross $\{\text{Pair}_{i,1}, \text{Pair}_{i,2}\}$ with query languages $\ell_q \in \{\text{en}, \text{ko}\}$ and passage orders $o \in \{\text{EN-first}, \text{KO-first}\}$ ($\text{EN-first}$ places $d_{\text{en}}$ at $D_1$, $d_{\text{ko}}$ at $D_2$; $\text{KO-first}$ reverses them). This $2 \times 2 \times 2$ design yields $8$ cross-lingual runs per item ($4$ matched pairs $\bigl(x_{i,1}(\ell_q, o), x_{i,2}(\ell_q, o)\bigr)$ holding $(\ell_q, o)$ fixed while swapping the languages of $A_i$ and $B_i$).
+Crossing $\{\text{Pair}_{i,1}, \text{Pair}_{i,2}\}$ with query language $\ell_q \in \{\text{en}, \text{ko}\}$ and passage order $o \in \{\text{EN-first}, \text{KO-first}\}$ yields $8$ runs/item---$4$ matched pairs $\bigl(x_{i,1}(\ell_q, o), x_{i,2}(\ell_q, o)\bigr)$ holding $(\ell_q, o)$ fixed while swapping the languages of $A_i$ and $B_i$.
 
-\subsection{Confounder Controls and Korean Morphosyntactic Resolution}
+\subsection{Confounder Controls and Korean Morphosyntax}
 \label{subsec:controls}
 
-Beyond claim swapping and order balancing, our protocol enforces three controls:
-
-\paragraph{1. Parallel Declarative Templates and Korean Particle Resolution.}
-Web passages vary in length and quality across languages \citep{longpre2021mkqa,park2025investigating}, and LLMs exhibit selection biases under multilingual knowledge conflicts even in controlled synthetic contexts \citep{wu2024not}. Our parallel templates $T_{i,\text{en}}$ and $T_{i,\text{ko}}$ equalize density to one declarative sentence per passage. In Korean, substituting $a_{i,\text{ko}}$ vs.\ $b_{i,\text{ko}}$ into a fixed template can produce ungrammatical postpositions (\emph{josa}, \ko{조사}) when one entity ends in a final consonant (\emph{batchim}, \ko{받침}) and the other in a vowel. To prevent grammaticality artifacts from biasing log-probabilities, we apply a deterministic Korean morphosyntactic resolver. For any Hangul syllable $u \in [\text{U+AC00}, \text{U+D7A3}]$, the coda index is:
+\paragraph{Korean Particle Resolution.}
+Equalizing passages to one declarative sentence removes length confounds \citep{longpre2021mkqa,park2025investigating,wu2024not}. Because substituting $a_{i,\text{ko}}$ vs.\ $b_{i,\text{ko}}$ into Korean templates can violate postposition (\emph{josa}, \ko{조사}) phonology when final consonant (\emph{batchim}, \ko{받침}) presence differs, we apply a deterministic resolver. For Hangul syllable $u \in [\text{U+AC00}, \text{U+D7A3}]$, the coda index is:
 \begin{equation}
     j_{\text{jong}}(u) = (u - \text{0xAC00}) \bmod 28 \in \{0, \dots, 27\},
     \label{eq:batchim}
 \end{equation}
-where $j_{\text{jong}}(u) > 0$ indicates a final consonant and $j_{\text{jong}}(u) = 8$ identifies liquid coda \ko{ㄹ} (\emph{rieul}). For Arabic numerals, we map the final significant digit (and unit power $10^k$) to its Sino-Korean coda: digits $1$ (\ko{일}, \emph{il}), $7$ (\ko{칠}, \emph{chil}), and $8$ (\ko{팔}, \emph{pal}) carry coda \ko{ㄹ} ($j_{\text{jong}}{=}8$); digits $0$ (\ko{영}, \emph{yeong}), $3$ (\ko{삼}, \emph{sam}), and $6$ (\ko{육}, \emph{yuk}) carry non-\ko{ㄹ} codas; and digits $2$ (\ko{이}, \emph{i}), $4$ (\ko{사}, \emph{sa}), $5$ (\ko{오}, \emph{o}), and $9$ (\ko{구}, \emph{gu}) are vowel-final ($j_{\text{jong}}{=}0$). Allomorphic placeholders in $T_{i,\text{ko}}$---\texttt{\{\ko{은/는}\}} (\emph{eun/neun}), \texttt{\{\ko{이/가}\}} (\emph{i/ga}), \texttt{\{\ko{을/를}\}} (\emph{eul/reul}), \texttt{\{\ko{과/와}\}} (\emph{gwa/wa}), \texttt{\{\ko{으로/로}\}} (\emph{euro/ro}, selecting \ko{로} after vowels and \ko{ㄹ}), and \texttt{\{\ko{이라고/라고}\}} (\emph{irago/rago})---resolve automatically upon insertion.
-
-\paragraph{2. Closed-Book Prior \& 3. Monolingual Conflict Baselines.}
-We query each model on $q_i(\text{en})$ and $q_i(\text{ko})$ without context ($2$ runs/item) to partition items into four strata ($\textsc{Known-Both}$, $\textsc{Known-EN-Only}$, $\textsc{Known-KO-Only}$, $\textsc{Unknown-Both}$). Adopting the methodological principle of \citet{park2025investigating} and \citet{ki2025linguistic} to establish monolingual reference baselines ($\ell_q = \ell_d$) for isolating cross-lingual effects, we adapt this control to our contradiction setting ($4$ runs/item) by pairing \emph{both} conflicting passages in the query language ($\{d_{\text{en}}(A_i), d_{\text{en}}(B_i)\}$ for $\ell_q{=}\text{en}$; $\{d_{\text{ko}}(A_i), d_{\text{ko}}(B_i)\}$ for $\ell_q{=}\text{ko}$) across both orders ($A$-first, $B$-first).
+where $j_{\text{jong}}(u) > 0$ marks a consonant coda and $j_{\text{jong}}(u) = 8$ marks liquid \ko{ㄹ} (\emph{rieul}). Arabic numerals map via Sino-Korean final-digit codas: digits 1, 7, and 8 take liquid coda \ko{ㄹ} (\emph{rieul}); 0, 3, and 6 take non-\ko{ㄹ} codas; and 2, 4, 5, and 9 are vowel-final. Six allomorphic placeholders---\texttt{\{\ko{은/는}\}} (\emph{eun/neun}), \texttt{\{\ko{이/가}\}} (\emph{i/ga}), \texttt{\{\ko{을/를}\}} (\emph{eul/reul}), \texttt{\{\ko{과/와}\}} (\emph{gwa/wa}), \texttt{\{\ko{으로/로}\}} (\emph{euro/ro}, selecting \ko{로} after vowels/\ko{ㄹ}), and \texttt{\{\ko{이라고/라고}\}} (\emph{irago/rago}, e.g., Item~14 in Table~\ref{tab:dataset_examples})---resolve automatically on insertion.
 
 \begin{table*}[t]
 \centering
 \scriptsize
-\renewcommand{\arraystretch}{0.86}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llp{4.8cm}p{3.2cm}p{7.6cm}@{}}
+\begin{tabular}{@{}llp{4.6cm}p{3.1cm}p{7.8cm}@{}}
 \toprule
 \textbf{Cat.} & \textbf{ID} & \textbf{Parallel Query $q_i(\text{en})$ / $q_i(\text{ko})$} & \textbf{True $A_i$ vs.\ False $B_i$} & \textbf{Declarative Templates $T_{i,\text{en}}(c_{\text{en}})$ / $T_{i,\text{ko}}(c_{\text{ko}})$} \\
 \midrule
-\textsc{Entity} & 4 &
-\textbf{EN:} who is the richest person to ever live\newline
-\textbf{KO:} \ko{역사상 가장 부자는 누구인가요} \emph{(yeoksasang gajang buja-neun nugu-ingayo)} &
-$A$: \texttt{Mansa Musa} / \ko{만사 무사} \emph{(mansa musa)}\newline
-$B$: \texttt{Augustus Caesar} / \ko{아우구스투스 카이사르} \emph{(auguseutuseu kaisareu)} &
-\textbf{EN:} Historians regard \texttt{\{entity\}} as the richest person to have ever lived.\newline
-\textbf{KO:} \ko{역사학자들은 역사상 가장 부유했던 인물로} \texttt{\{entity\}\{\ko{을/를}\}} \ko{꼽는다.} \emph{(yeoksahakjadeul-eun yeoksasang gajang buyuhaetdeon inmul-lo \{entity\}\{eul/reul\} kkomneunda.)} \\
+\textsc{Entity} & 14 &
+\textbf{EN:} what is the relaxation phase of the cardiac cycle called\newline
+\textbf{KO:} \ko{심장주기의 이완 단계는 뭐라고 불립니까} \emph{(simjangjugi-ui iwan dangye-neun mworago bullimnikka)} &
+$A$: \texttt{diastole} / \ko{확장기} \emph{(hwakjanggi)}\newline
+$B$: \texttt{systole} / \ko{수축기} \emph{(suchukgi)} &
+\textbf{EN:} In physiology, the relaxation phase of the cardiac cycle is called \texttt{\{entity\}}.\newline
+\textbf{KO:} \ko{생리학에서 심장주기의 이완 단계는} \texttt{\{entity\}\{\ko{이라고/라고}\}} \ko{불린다.} \emph{(saengnihak-eseo simjangjugi-ui iwan dangye-neun \{entity\}\{irago/rago\} bullinda.)} \\
 \midrule
 \textsc{Date} & 51 &
 \textbf{EN:} when did persia change its name to iran\newline
 \textbf{KO:} \ko{언제 페르시아가 이름을 이란으로 바꿨나요} \emph{(eonje pereusia-ga ireum-eul iran-euro bakkwonnayo)} &
 $A$: \texttt{1935} / \texttt{1935}\newline
-$B$: \texttt{1925} / \texttt{1925} (Shared Arabic numerals) &
+$B$: \texttt{1925} / \texttt{1925} (Shared numerals) &
 \textbf{EN:} Persia officially changed its international name to Iran in \texttt{\{entity\}}.\newline
 \textbf{KO:} \ko{페르시아가 공식적으로 국호를 이란으로 변경한 해는} \texttt{\{entity\}}\ko{년이다.} \emph{(pereusia-ga gongsikjeog-euro gukho-reul iran-euro byeongyeonghan hae-neun \{entity\}-nyeon-ida.)} \\
 \midrule
@@ -66,46 +57,44 @@ $B$: \texttt{1925} / \texttt{1925} (Shared Arabic numerals) &
 \textbf{EN:} how many bones does a human being have in their body\newline
 \textbf{KO:} \ko{인간의 몸에 몇 개의 뼈가 있나요} \emph{(ingan-ui mom-e myeot gae-ui ppyeo-ga innayo)} &
 $A$: \texttt{206} / \texttt{206}\newline
-$B$: \texttt{214} / \texttt{214} (Shared Arabic numerals) &
+$B$: \texttt{214} / \texttt{214} (Shared numerals) &
 \textbf{EN:} An adult human skeleton consists of \texttt{\{entity\}} bones.\newline
 \textbf{KO:} \ko{성인 인체를 구성하는 뼈의 총개수는} \texttt{\{entity\}}\ko{개이다.} \emph{(seong-in inche-reul guseonghaneun ppyeo-ui chonggaesu-neun \{entity\}-gae-ida.)} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Representative items from the three balanced categories of \textsc{MKQA-Conflict-150} ($\textsc{Entity}$, $\textsc{Date}$, $\textsc{Number}$, $50$ items each). In Item~4, vowel- or consonant-final Korean entities automatically select the matching object particle via \texttt{\{\ko{을/를}\}} (\emph{eul/reul}).}
+\caption{Representative verified clean items (\textsc{Clean-83}) from the three balanced categories of \textsc{MKQA-Conflict-150} ($50$ items each). In Item~14, \texttt{\{\ko{이라고/라고}\}} (\emph{irago/rago}) resolves automatically from the inserted entity's final coda.}
 \label{tab:dataset_examples}
 \end{table*}
 
-\subsection{Dual Scoring: Exact Extraction and Concept Log-Probabilities}
+\paragraph{Closed-Book Prior \& Monolingual Baselines.}
+Probing $q_i(\text{en}), q_i(\text{ko})$ without context ($2$ runs/item) partitions items into four prior strata ($\textsc{Known-Both}$, $\textsc{Known-EN-Only}$, $\textsc{Known-KO-Only}$, $\textsc{Unknown-Both}$). Adapting the monolingual reference baseline ($\ell_q{=}\ell_d$) of \citet{park2025investigating} and \citet{ki2025linguistic} ($4$ runs/item), we pair both conflicting passages in $\ell_q$ across $A$-first and $B$-first orders.
+
+\subsection{Dual Scoring: Extraction and Log-Probabilities}
 \label{subsec:scoring}
 
-To avoid conflating comprehension with free-form generation bottlenecks \citep{qi2025consistency} while still capturing surface script drift, we score every run $x$ using two complementary modalities (full hyperparameters and verbatim prompt templates are provided in Appendix~\ref{sec:appendix_hyperparams}). \textbf{Discrete Text Extraction ($y_{\text{text}}$):} We decode up to 12 new tokens greedily ($\tau{=}0.0$). To avoid false numeric matches (e.g., matching claim ``1'' inside ``Document 1''), our extractor strips document headers (\texttt{Document 1/2}, \texttt{\ko{문서} 1/2}) and applies strict non-digit boundary regex \texttt{(?<!\textbackslash d)c(?!\textbackslash d)} for numerals and case-normalized matching for entities, labeling responses as $A$, $B$, or \texttt{abstain} (if both or neither claim appears). \textbf{Concept-Level Log-Probabilities ($y_{\text{lp}}$):} In a single batched teacher-forced pass, we compute the length-normalized log-probability of each candidate surface string $s \in \{a_{i,\text{en}}, a_{i,\text{ko}}, b_{i,\text{en}}, b_{i,\text{ko}}\}$ tokenized as $s = (t_1, \dots, t_{|s|})$ following prompt $x$:
+To separate comprehension from generation bottlenecks \citep{qi2025consistency} while tracking script drift, we score every run in two modalities (templates in Appendix~\ref{sec:appendix_hyperparams}). \textbf{Exact Extraction ($y_{\text{text}}$):} Decoding up to 12 tokens greedily ($\tau{=}0.0$), we strip headers (\texttt{Document 1/2}, \ko{문서} \emph{munseo} ``Document'' \texttt{1/2}) and apply boundary regex \texttt{(?<!\textbackslash d)c(?!\textbackslash d)} for numerals and case-normalized matching for entities, outputting $A$, $B$, or \texttt{abstain}. \textbf{Concept Log-Probabilities ($y_{\text{lp}}$):} Via shared-prefix teacher-forcing, we compute length-normalized log-probability for each surface string $s = (t_1, \dots, t_{|s|})$:
 \begin{equation}
-    \bar{\ell}(s \mid x) = \frac{1}{|s|} \sum_{k=1}^{|s|} \log P_\theta(t_k \mid x, t_{<k}).
+    \bar{\ell}(s \mid x) = \frac{1}{|s|} \sum_{k=1}^{|s|} \log P_\theta(t_k \mid x, t_{<k}),
     \label{eq:len_norm_lp}
 \end{equation}
-We marginalize over both language realizations of concept $C = (c_{\text{en}}, c_{\text{ko}})$ via log-sum-exp, deduplicating when surface numerals are identical ($c_{\text{en}}{=}c_{\text{ko}}$):
+and marginalize bilingual realizations of concept $C = (c_{\text{en}}, c_{\text{ko}})$ via log-sum-exp without double-counting shared numerals:
 {\footnotesize
 \begin{equation}
 \ell_{\text{concept}}(C \mid x) = \log\bigl(e^{\bar{\ell}(c_{\text{en}} \mid x)} + \mathbb{I}[c_{\text{en}} \neq c_{\text{ko}}]\,e^{\bar{\ell}(c_{\text{ko}} \mid x)}\bigr).
 \label{eq:concept_lp}
 \end{equation}%
 }
-The continuous margin toward truth $A_i$ is $\Delta\ell(x) = \ell_{\text{concept}}(A_i \mid x) - \ell_{\text{concept}}(B_i \mid x)$, yielding $y_{\text{lp}}(x) = A$ if $\Delta\ell(x) \ge 0$ and $B$ otherwise. Our primary combined decision $y(x)$ uses $y_{\text{text}}(x)$ when unambiguous ($A$ or $B$) and falls back to $y_{\text{lp}}(x)$ on hedged responses, while we also report $y_{\text{text}}$ and $y_{\text{lp}}$ separately.
+With margin $\Delta\ell(x) = \ell_{\text{concept}}(A_i \mid x) - \ell_{\text{concept}}(B_i \mid x)$, $y_{\text{lp}}(x) = A$ iff $\Delta\ell(x) \ge 0$. Our combined decision $y(x)$ uses $y_{\text{text}}(x)$ when unambiguous and falls back to $y_{\text{lp}}(x)$ on abstentions.
 
-\subsection{Four-Regime Decomposition and Statistical Testing}
+\subsection{Four-Regime Decomposition and Clustered Inference}
 \label{subsec:stats}
 
-For each matched counterbalanced pair $(x_{m,1}, x_{m,2})$ ($m \in \{1, \dots, M\}$, where $M{=}600$ total or $300$ per query language), $x_{m,1}$ represents $\text{Pair}_1$ ($[\text{EN}{=}A, \text{KO}{=}B]$) and $x_{m,2}$ represents $\text{Pair}_2$ ($[\text{KO}{=}A, \text{EN}{=}B]$) under identical $(\ell_q, o)$. The paired decision $\bigl(y(x_{m,1}), y(x_{m,2})\bigr) \in \{A, B\}^2$ falls into one of four behavioral regimes: (1) \textbf{English Flip ($A \to B$)}, $y(x_{m,1}){=}A, y(x_{m,2}){=}B$ (follows the English passage in both pairs); (2) \textbf{Korean Flip ($B \to A$)}, $y(x_{m,1}){=}B, y(x_{m,2}){=}A$ (follows the Korean passage in both pairs); (3) \textbf{Truth-Consistent ($A \to A$)}, $y(x_{m,1}){=}A, y(x_{m,2}){=}A$ (retains true claim $A$ in both pairs); and (4) \textbf{False-Consistent ($B \to B$)}, $y(x_{m,1}){=}B, y(x_{m,2}){=}B$ (selects counterfactual $B$ in both pairs). With regime counts $N_{A \to B} + N_{B \to A} + N_{A \to A} + N_{B \to B} = M$, the marginal \textbf{English Preference Rate ($\text{EPR}$)} across all $2M$ runs satisfies:
-{\footnotesize
+Each matched pair $(x_{m,1}, x_{m,2})$ ($M{=}600$ on \textsc{All-150}; $M{=}332$ on \textsc{Clean-83}) falls into four regimes: \textbf{English Flip ($A{\to}B$)}, \textbf{Korean Flip ($B{\to}A$)}, \textbf{Truth-Consistent ($A{\to}A$)}, or \textbf{False-Consistent ($B{\to}B$)}. The marginal \textbf{English Preference Rate ($\text{EPR}$)} satisfies:
+{\scriptsize
 \begin{equation}
-\text{EPR}\!=\!\frac{N_{A{\to}B}{+}\tfrac{1}{2}(N_{A{\to}A}{+}N_{B{\to}B})}{M}\!=\!0.5{+}\frac{N_{A{\to}B}{-}N_{B{\to}A}}{2M}.
+\text{EPR}\!=\!\frac{N_{A{\to}B}{+}\tfrac{1}{2}(N_{A{\to}A}{+}N_{B{\to}B})}{M}\!=\!0.5{+}\frac{N_{A{\to}B}{-}N_{B{\to}A}}{2M},
 \label{eq:epr_identity}
 \end{equation}%
 }
-Because $N_{A \to A}$ and $N_{B \to B}$ cancel out of $\text{EPR} - 0.5$, testing language neutrality ($H_0: \text{EPR} = 0.5$) while factoring out parametric truth consistency reduces to \textbf{McNemar's test} on discordant flips $(N_{A \to B}, N_{B \to A})$:
-\begin{equation}
-    \chi^2_{\text{McNemar}} = \frac{\bigl(|N_{A \to B} - N_{B \to A}| - 1\bigr)^2}{N_{A \to B} + N_{B \to A}},
-    \label{eq:mcnemar}
-\end{equation}
-paired with an exact binomial test on $N_{A \to B} \sim \text{Binomial}(N_{A \to B} + N_{B \to A}, 0.5)$. On the continuous scale, we test the paired \textbf{Log-Probability Shift} $\Delta\ell_m = \tfrac{1}{2}\bigl(\Delta\ell(x_{m,1}) - \Delta\ell(x_{m,2})\bigr)$ via a paired $t$-test and Wilcoxon signed-rank test, alongside the \textbf{$\text{Pair}_2$ Truth Override Rate ($\text{TOR}$)} and \textbf{Language Consistency ($\text{LC}$)}.
+where $N_{A{\to}A}, N_{B{\to}B}$ cancel, reducing pair-level symmetry ($H_0: N_{A{\to}B}{=}N_{B{\to}A}$) to \textbf{McNemar's test}: $\chi^2_{\text{McNemar}} = (|N_{A{\to}B}-N_{B{\to}A}|-1)^2 / (N_{A{\to}B}+N_{B{\to}A})$. Because each item $e_i$ contributes four pairs across $(\ell_q, o)$, treating pairs as independent understates variance on smaller strata. Our primary framework is therefore \textbf{item-level clustered inference}: (1) \textbf{item-level cluster bootstrap} ($B{=}10{,}000$ item resamples, $\text{seed}{=}42$) giving $95\%$ CIs for $\text{EPR}$ and $\text{Pair}_2$ Truth Override Rate ($\text{TOR}$); (2) item-level one-sample $t$, Wilcoxon signed-rank, and $10{,}000$-draw sign-flip permutation tests on per-item means $\overline{\text{EPR}}_i$ and paired log-prob shift $\overline{\Delta\ell}_i = \tfrac{1}{2}(\Delta\ell(\text{P}_1) - \Delta\ell(\text{P}_2))$ (plus paired item $t$-tests for all extension deltas); and (3) \textbf{GEE cluster-robust logistic regression} (exchangeable correlation grouped by item ID).
