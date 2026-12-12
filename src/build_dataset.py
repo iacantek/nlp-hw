@@ -36,7 +36,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 from typing import Any
+
+# Ensure repository root is importable when invoked directly as `python3 src/build_dataset.py`
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from src.korean_utils import resolve_korean_particles
 

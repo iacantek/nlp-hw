@@ -325,7 +325,12 @@ def run_experiment_pipeline(
     print_concise_report(summary)
 
     if export_latex:
-        macro_path = export_macros_to_file(results_json_path, DEFAULT_MACROS_PATH)
+        hw3_json_path = out_dir / "hw3_results.json"
+        macro_path = export_macros_to_file(
+            results_json_path,
+            DEFAULT_MACROS_PATH,
+            hw3_results_path=hw3_json_path if hw3_json_path.exists() else None,
+        )
         print(f"Updated LaTeX macros at {macro_path}")
 
     return summary
